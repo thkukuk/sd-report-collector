@@ -1,6 +1,6 @@
 module sd-report-collector
 
-go 1.27.1
+go 1.26.0
 
 require (
 	github.com/influxdata/influxdb-client-go/v2 v2.14.0
