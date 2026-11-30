@@ -395,3 +395,73 @@ that bucket.
 ![Example Grafana Dashboard 1](screenshots/grafana-dashboard-1.png)
 ![Example Grafana Dashboard 2](screenshots/grafana-dashboard-2.png)
 ![Example Grafana Dashboard 3](screenshots/grafana-dashboard-3.png)
+
+## MQTT plugin
+
+`sd-report-mqtt` is an sd-report-collector plugin that publishes a saved
+report's key health indicators to an MQTT broker, for alerting or a status
+board driven by MQTT rather than polling the HTML dashboard or InfluxDB.
+Point a `[Plugins]` entry at the built binary:
+
+```
+[Plugins]
+mqtt=/usr/lib/sd-report-collector/sd-report-mqtt
+```
+
+and configure the broker to publish to:
+
+```
+[MQTT]
+Broker=mqtt.example.com
+TopicPrefix=sd-report-collector
+Username=sd-report-collector
+Password=<password>
+```
+
+`Password` can also be supplied via the `MQTT_PASSWORD` environment variable
+instead of the config file. See `dist/sd-report-collector.conf` for all keys
+and their defaults.
+
+Each report is published, retained by default, to
+`<TopicPrefix>/<hostname>` as a JSON document:
+
+```json
+{
+  "hostname": "f28",
+  "systemState": "degraded",
+  "signStatus": "trusted",
+  "metrics": 4787,
+  "distribution": "openSUSE MicroOS",
+  "distributionVersion": "20261121",
+  "uptimeSeconds": 1234.5,
+  "loadAverage1Min": 0.05,
+  "loadAverage5Min": 0.12,
+  "loadAverage15Min": 0.09,
+  "reportTime": "2026-11-24T17:23:20Z"
+}
+```
+
+`systemState` and `signStatus` mean the same thing as on the HTML dashboard
+(`io.systemd.Manager.SystemState`, and the same
+`unsigned`/`trusted`/`known`/`first-seen` tier shown there; see "Verifying
+signed reports" above). `metrics` is the number of metrics the report
+contained. `uptimeSeconds` is computed the same way as the dashboard header's
+"up" badge: the gap between the report's own timestamp and the manager's
+finish timestamp (or, if the manager never finished starting, its userspace
+timestamp). A field is omitted if the report didn't contain the metric it's
+derived from.
+
+### Sample subscriber
+
+`sd-report-mqtt-client` is a small standalone tool that connects to a broker,
+subscribes to every host's topic, and prints each report's fields as they
+arrive, as a starting point for a real MQTT consumer:
+
+```
+sd-report-mqtt-client --broker mqtt.example.com --topic 'sd-report-collector/#'
+```
+
+It reads the same `[MQTT]` configuration as the plugin for its defaults
+(`--broker`, `--port`, `--tls`, `--username`, `--password` or `MQTT_PASSWORD`
+all override it), so pointing it at the same broker needs no flags beyond
+`--topic` if `TopicPrefix` differs from the default.

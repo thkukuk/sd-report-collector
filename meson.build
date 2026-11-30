@@ -31,6 +31,8 @@ binaries = {
   'sd-report-collector': vendor_libdir,
   'sd-report-dashboard': vendor_libdir,
   'sd-report-influxdb': vendor_libdir,
+  'sd-report-mqtt': vendor_libdir,
+  'sd-report-mqtt-client': get_option('bindir'),
 }
 
 built_binaries = {}
