@@ -136,14 +136,17 @@ certificates needed for mTLS, storing everything below
 
 ```
 sd-report-certs init          # generates ca.pem/ca.key and server.pem/server.key
+sd-report-certs server         # reissues server.pem/server.key, signed by the
+                              # existing CA, without touching the CA
 sd-report-certs client myhost # generates clients/myhost.pem and clients/myhost.key,
                               # signed by the CA from init
 ```
 
 `init` must be run once (as root, since it writes under `/etc`) before any
-`client` certificates can be issued. Both subcommands refuse to overwrite
-existing files unless `--force` is given; forcing `init` invalidates every
-certificate previously signed by that CA. `init` also writes
+`server` or `client` certificates can be issued. All three subcommands
+refuse to overwrite existing files unless `--force` is given; forcing `init`
+invalidates every certificate previously signed by that CA, while forcing
+`server` only replaces the server certificate. `init` also writes
 `sd-report-collector.conf.d/certgen.conf`, a config drop-in pointing
 `ServerCertificateFile`, `ServerKeyFile`, and `ClientCAFile` at the generated
 `server.pem`/`server.key`/`ca.pem`.
@@ -161,10 +164,12 @@ certificate subject name matches target ipv4 address"*. Use `--san`
 sd-report-certs init --san=192.0.2.10 --san=collector.example.com
 ```
 
-Adding a SAN after the fact requires rerunning `init --force`, which
-regenerates the CA as well and so invalidates every existing client
-certificate (see above) — plan for reissuing all `client` certificates
-alongside any SAN change made this way.
+Adding a SAN after the fact doesn't require touching the CA: run
+`sd-report-certs server --force --san=...` to reissue just the server
+certificate, signed by the existing CA, leaving all existing client
+certificates valid. `--san` flags replace the previous extra SAN list rather
+than adding to it, so pass every SAN the server certificate needs, not just
+the new one.
 
 Each `clients/<name>.pem`/`clients/<name>.key` pair needs to be copied to
 the matching client (`myhost` here matches the hostname systemd-report will

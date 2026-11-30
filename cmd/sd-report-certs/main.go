@@ -31,6 +31,15 @@ func usage() {
       --san (repeatable) to add further hostnames or IP addresses clients
       may use to reach the server, e.g. --san=192.168.3.16.
 
+  sd-report-certs server [--force] [--san=<name-or-ip>]...
+      Regenerate the server certificate/key, signed by the existing CA,
+      without touching the CA or any client certificates. The SAN list
+      always includes the machine's hostname and "localhost"; pass --san
+      (repeatable) for every other hostname or IP address clients may use to
+      reach the server, e.g. --san=192.168.3.16. --san flags replace the
+      previous extra SAN list rather than adding to it, so list all of them
+      each time, not just the new one.
+
   sd-report-certs client <name> [--force]
       Generate a certificate/key for client <name>, signed by the CA.
 
@@ -55,6 +64,20 @@ func main() {
 			usage()
 		}
 		if err := certgen.Init(certgen.DefaultBaseDir, sans, *force); err != nil {
+			fmt.Fprintln(os.Stderr, "sd-report-certs:", err)
+			os.Exit(1)
+		}
+
+	case "server":
+		fs := flag.NewFlagSet("server", flag.ExitOnError)
+		force := fs.Bool("force", false, "regenerate an existing server certificate")
+		var sans stringList
+		fs.Var(&sans, "san", "additional hostname or IP address for the server certificate (repeatable)")
+		fs.Parse(os.Args[2:])
+		if fs.NArg() != 0 {
+			usage()
+		}
+		if err := certgen.Server(certgen.DefaultBaseDir, sans, *force); err != nil {
 			fmt.Fprintln(os.Stderr, "sd-report-certs:", err)
 			os.Exit(1)
 		}

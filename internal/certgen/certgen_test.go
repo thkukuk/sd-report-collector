@@ -129,6 +129,89 @@ func TestInitAddsExtraSANsToServerCertificate(t *testing.T) {
 	}
 }
 
+func TestServerRequiresInitFirst(t *testing.T) {
+	baseDir := t.TempDir()
+
+	if err := Server(baseDir, nil, false); err == nil {
+		t.Fatal("expected Server to fail before Init has been run")
+	}
+}
+
+func TestServerRefusesToOverwriteWithoutForce(t *testing.T) {
+	baseDir := t.TempDir()
+
+	if err := Init(baseDir, nil, false); err != nil {
+		t.Fatalf("Init: %v", err)
+	}
+	if err := Server(baseDir, nil, false); err == nil {
+		t.Fatal("expected Server without --force to fail")
+	}
+	if err := Server(baseDir, nil, true); err != nil {
+		t.Fatalf("Server with --force: %v", err)
+	}
+}
+
+func TestServerAddsExtraSANsWithoutRegeneratingCA(t *testing.T) {
+	baseDir := t.TempDir()
+
+	if err := Init(baseDir, nil, false); err != nil {
+		t.Fatalf("Init: %v", err)
+	}
+	caPEMBefore, err := os.ReadFile(filepath.Join(baseDir, "ca.pem"))
+	if err != nil {
+		t.Fatalf("reading CA cert: %v", err)
+	}
+
+	if err := Server(baseDir, []string{"report.example.com", "192.168.3.16"}, true); err != nil {
+		t.Fatalf("Server: %v", err)
+	}
+
+	caPEMAfter, err := os.ReadFile(filepath.Join(baseDir, "ca.pem"))
+	if err != nil {
+		t.Fatalf("reading CA cert: %v", err)
+	}
+	if string(caPEMBefore) != string(caPEMAfter) {
+		t.Fatal("Server modified the CA certificate")
+	}
+
+	certPEM, err := os.ReadFile(filepath.Join(baseDir, "server.pem"))
+	if err != nil {
+		t.Fatalf("reading server certificate: %v", err)
+	}
+	block, _ := pem.Decode(certPEM)
+	if block == nil {
+		t.Fatal("failed to decode server certificate PEM")
+	}
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		t.Fatalf("parsing server certificate: %v", err)
+	}
+	if !slices.Contains(cert.DNSNames, "report.example.com") {
+		t.Errorf("expected DNSNames to contain %q, got %v", "report.example.com", cert.DNSNames)
+	}
+
+	// A client certificate issued before the server cert was regenerated
+	// must still verify against the (untouched) CA.
+	if err := Client(baseDir, "somehost", false); err != nil {
+		t.Fatalf("Client: %v", err)
+	}
+	clientCert, err := tls.LoadX509KeyPair(filepath.Join(baseDir, "clients", "somehost.pem"), filepath.Join(baseDir, "clients", "somehost.key"))
+	if err != nil {
+		t.Fatalf("loading client keypair: %v", err)
+	}
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM(caPEMAfter) {
+		t.Fatal("failed to add CA cert to pool")
+	}
+	leaf, err := x509.ParseCertificate(clientCert.Certificate[0])
+	if err != nil {
+		t.Fatalf("parsing client leaf: %v", err)
+	}
+	if _, err := leaf.Verify(x509.VerifyOptions{Roots: pool, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}}); err != nil {
+		t.Fatalf("verifying client cert against CA: %v", err)
+	}
+}
+
 func TestClientRequiresInitFirst(t *testing.T) {
 	baseDir := t.TempDir()
 

@@ -99,16 +99,49 @@ func Init(baseDir string, extraSANs []string, force bool) error {
 	if err != nil {
 		return fmt.Errorf("creating CA certificate: %w", err)
 	}
-	caCert, err := x509.ParseCertificate(caCertDER)
-	if err != nil {
-		return fmt.Errorf("parsing generated CA certificate: %w", err)
-	}
 
 	if err := writeCert(caCertPath, caCertDER, force); err != nil {
 		return err
 	}
 	if err := writeKey(caKeyPath, caKey, force); err != nil {
 		return err
+	}
+	fmt.Printf("CA certificate:     %s\n", caCertPath)
+	fmt.Printf("CA key:             %s\n", caKeyPath)
+
+	if err := Server(baseDir, extraSANs, force); err != nil {
+		return err
+	}
+
+	if err := os.MkdirAll(filepath.Dir(dropinPath), dirMode); err != nil {
+		return fmt.Errorf("creating %s: %w", filepath.Dir(dropinPath), err)
+	}
+	dropin := fmt.Sprintf(confDropinTemplate, serverCertPath, serverKeyPath, caCertPath)
+	if err := writeFile(dropinPath, []byte(dropin), certFileMode, force); err != nil {
+		return err
+	}
+	fmt.Printf("Config drop-in:     %s\n", dropinPath)
+	return nil
+}
+
+// Server regenerates the server certificate/key under baseDir, signed by the
+// existing CA, without touching the CA itself (so existing client
+// certificates remain valid). The SAN list always includes the machine's
+// hostname and "localhost"; extraSANs adds any further hostnames or IP
+// addresses clients may use to reach the server. It refuses to overwrite an
+// existing server certificate unless force is set.
+func Server(baseDir string, extraSANs []string, force bool) error {
+	caCert, caKey, err := loadCA(baseDir)
+	if err != nil {
+		return err
+	}
+
+	serverCertPath := filepath.Join(baseDir, serverCertFile)
+	serverKeyPath := filepath.Join(baseDir, serverKeyFile)
+	if !force {
+		if existing := firstExisting(serverCertPath, serverKeyPath); existing != "" {
+			return fmt.Errorf("%s already exists (use --force to regenerate)", existing)
+		}
 	}
 
 	hostname, err := os.Hostname()
@@ -120,19 +153,8 @@ func Init(baseDir string, extraSANs []string, force bool) error {
 		return err
 	}
 
-	if err := os.MkdirAll(filepath.Dir(dropinPath), dirMode); err != nil {
-		return fmt.Errorf("creating %s: %w", filepath.Dir(dropinPath), err)
-	}
-	dropin := fmt.Sprintf(confDropinTemplate, serverCertPath, serverKeyPath, caCertPath)
-	if err := writeFile(dropinPath, []byte(dropin), certFileMode, force); err != nil {
-		return err
-	}
-
-	fmt.Printf("CA certificate:     %s\n", caCertPath)
-	fmt.Printf("CA key:             %s\n", caKeyPath)
 	fmt.Printf("Server certificate: %s\n", serverCertPath)
 	fmt.Printf("Server key:         %s\n", serverKeyPath)
-	fmt.Printf("Config drop-in:     %s\n", dropinPath)
 	return nil
 }
 
