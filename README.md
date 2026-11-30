@@ -130,45 +130,6 @@ REPORT_KEY=/etc/sd-report-collector/clients/<client-name>.key
 With SELinux in enforcing mode, the timer fails until the policy module
 described in [SELinux](#selinux) is installed.
 
-## SELinux
-
-With SELinux in enforcing mode, the manual `systemd-report upload` command
-works, but `sd-report-collector-node.service` fails. `systemd-report` has no
-SELinux domain of its own, so under systemd it runs as `init_t`, which may not
-connect to port 8443. The journal then shows:
-
-```
-systemd-report[...]: Upload to https://<collector-host>:8443/report failed: Failed to connect to <collector-host> port 8443 after 0 ms: Could not connect to server
-systemd-report[...]: Unable to connect to /run/systemd/report/org.openSUSE.rebootmgr: Permission denied
-```
-
-and `ausearch -m avc,user_avc -ts recent` lists `denied { name_connect }` for
-`dest=8443` (and `denied { connectto }` for the rebootmgr socket) with
-`scontext=...:init_t:s0`.
-
-Install the policy module `dist/selinux/sd-report-collector-node.te` once on
-every machine that runs `sd-report-collector-node.service`, which includes the
-localhost-only setup. `meson install` does not install the file, so copy it
-from the source tree to `/usr/lib/sd-report-collector/selinux/` on the machine
-first. Building the module needs the `checkpolicy` and `policycoreutils`
-packages:
-
-```sh
-sudo install -D -m 0644 dist/selinux/sd-report-collector-node.te /usr/lib/sd-report-collector/selinux/sd-report-collector-node.te
-cd "$(mktemp -d)"
-checkmodule -M -m -o sd-report-collector-node.mod /usr/lib/sd-report-collector/selinux/sd-report-collector-node.te
-semodule_package -o sd-report-collector-node.pp -m sd-report-collector-node.mod
-sudo semodule -i sd-report-collector-node.pp
-```
-
-The module allows `init_t` to connect to `http_port_t` ports (8443 is
-labeled `http_port_t`), and to the rebootmgr socket if rebootmgr's policy is
-present. Note that this applies to everything running as `init_t`, not just
-`systemd-report`. If the collector listens on a port that is not labeled
-`http_port_t`, label it with `semanage port -a -t http_port_t -p tcp <port>`
-instead of widening the module. Remove the module again with
-`sudo semodule -r sd-report-collector-node`.
-
 ## Configuration
 
 See `dist/sd-report-collector.conf` for all keys and their defaults.
