@@ -59,9 +59,6 @@ You can check the upload in the collector's journal:
 sudo journalctl -u sd-report-collector.service -f
 ```
 
-With SELinux in enforcing mode, the timer fails until the policy module
-described in [SELinux](#selinux) is installed.
-
 ## Quickstart Collector Host/Clients on different Machines
 
 ### Collector Host
@@ -126,9 +123,6 @@ by adding these lines to `/etc/default/sd-report-collector`:
 REPORT_CERT=/etc/sd-report-collector/clients/<client-name>.pem
 REPORT_KEY=/etc/sd-report-collector/clients/<client-name>.key
 ```
-
-With SELinux in enforcing mode, the timer fails until the policy module
-described in [SELinux](#selinux) is installed.
 
 ## Configuration
 
