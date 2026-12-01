@@ -183,23 +183,18 @@ func TestHandleReportEndToEnd(t *testing.T) {
 		t.Errorf("saved file name = %q, want *.json.zst", entries[0].Name())
 	}
 
+	wantPath := filepath.Join(hostDir, entries[0].Name())
+	want := "unsigned " + wantPath
 	deadline := time.Now().Add(2 * time.Second)
 	var logContent []byte
 	for time.Now().Before(deadline) {
-		logContent, err = os.ReadFile(pluginLog)
-		if err == nil {
-			break
+		logContent, _ = os.ReadFile(pluginLog)
+		if strings.Contains(string(logContent), want) {
+			return
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if err != nil {
-		t.Fatalf("plugin did not run in time: %v", err)
-	}
-	wantPath := filepath.Join(hostDir, entries[0].Name())
-	want := "unsigned " + wantPath
-	if !strings.Contains(string(logContent), want) {
-		t.Errorf("plugin log = %q, want to contain %q", logContent, want)
-	}
+	t.Fatalf("plugin log = %q, want to contain %q", logContent, want)
 }
 
 // TestHandleReportQuarantinesTamperedSignedReport exercises the same stack
