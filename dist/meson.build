@@ -7,6 +7,20 @@ else
   tmpfilesdir = get_option('prefix') / 'lib/tmpfiles.d'
 endif
 
+bash_completion = dependency('bash-completion', required: false)
+if bash_completion.found()
+  bashcompdir = bash_completion.get_variable(pkgconfig: 'completionsdir')
+else
+  bashcompdir = get_option('datadir') / 'bash-completion/completions'
+endif
+
+foreach name : ['sd-report-certs', 'sd-report-collector', 'sd-report-mqtt-client']
+  install_data('bash-completion' / name,
+    install_dir: bashcompdir,
+    install_mode: 'rw-r--r--',
+  )
+endforeach
+
 install_data('sd-report-collector.conf',
   install_dir: vendor_libdir,
   install_mode: 'rw-r--r--',

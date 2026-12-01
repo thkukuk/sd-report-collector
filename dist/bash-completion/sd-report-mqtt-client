@@ -1,0 +1,16 @@
+# bash completion for sd-report-mqtt-client(1)
+
+_sd_report_mqtt_client()
+{
+    local cur prev words cword
+    _init_completion || return
+
+    case "$prev" in
+        --broker|--port|--topic|--username|--password)
+            return
+            ;;
+    esac
+
+    COMPREPLY=($(compgen -W '--broker --port --tls --topic --username --password --version --help' -- "$cur"))
+} &&
+    complete -F _sd_report_mqtt_client sd-report-mqtt-client

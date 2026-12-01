@@ -1,0 +1,16 @@
+# bash completion for sd-report-collector(8)
+
+_sd_report_collector()
+{
+    local cur prev words cword
+    _init_completion || return
+
+    case "$prev" in
+        --dump-config|--version|-h|--help)
+            return
+            ;;
+    esac
+
+    COMPREPLY=($(compgen -W '--dump-config --version --help' -- "$cur"))
+} &&
+    complete -F _sd_report_collector sd-report-collector

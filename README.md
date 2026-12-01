@@ -17,6 +17,12 @@ meson test -C build
 sudo meson install -C build
 ```
 
+`sd-report-certs`, `sd-report-collector`, and `sd-report-mqtt-client` come
+with bash completions, installed to the `bash-completion` package's
+completions directory if it's present at build time (otherwise falling back
+to `/usr/share/bash-completion/completions`), where bash-completion picks
+them up automatically in new shells.
+
 ## Quickstart for localhost only
 
 Setting up sd-report-collector with the collector host and the client on a

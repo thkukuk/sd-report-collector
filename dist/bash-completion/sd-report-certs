@@ -1,0 +1,40 @@
+# bash completion for sd-report-certs(8)
+
+_sd_report_certs()
+{
+    local cur prev words cword
+    _init_completion || return
+
+    # Find the subcommand (the first non-option word after argv[0]), if any.
+    local i subcommand=
+    for ((i = 1; i < cword; i++)); do
+        case "${words[i]}" in
+            -*) ;;
+            *) subcommand="${words[i]}"; break ;;
+        esac
+    done
+
+    if [[ -z "$subcommand" ]]; then
+        case "$cur" in
+            -*) COMPREPLY=($(compgen -W '--version --help' -- "$cur")) ;;
+            *) COMPREPLY=($(compgen -W 'init server client' -- "$cur")) ;;
+        esac
+        return
+    fi
+
+    case "$subcommand" in
+        init|server)
+            case "$prev" in
+                --san) return ;;
+            esac
+            COMPREPLY=($(compgen -W '--force --san --help' -- "$cur"))
+            ;;
+        client)
+            # The client name itself is free-form (it matches the
+            # reporting host's name or IP), so there is nothing useful
+            # to offer besides the flag.
+            COMPREPLY=($(compgen -W '--force --help' -- "$cur"))
+            ;;
+    esac
+} &&
+    complete -F _sd_report_certs sd-report-certs
