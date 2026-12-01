@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"sd-report-collector/internal/certgen"
+	"sd-report-collector/internal/version"
 )
 
 // stringList collects repeated occurrences of a flag into a slice.
@@ -54,6 +55,9 @@ func main() {
 	}
 
 	switch os.Args[1] {
+	case "--version":
+		version.Print("sd-report-certs")
+
 	case "init":
 		fs := flag.NewFlagSet("init", flag.ExitOnError)
 		force := fs.Bool("force", false, "regenerate an existing CA/server certificate")

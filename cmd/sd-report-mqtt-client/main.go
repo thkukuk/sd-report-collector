@@ -19,6 +19,7 @@ import (
 	mqttlib "github.com/eclipse/paho.mqtt.golang"
 
 	"sd-report-collector/internal/config"
+	"sd-report-collector/internal/version"
 )
 
 // payload mirrors internal/mqtt.Payload: the JSON document sd-report-mqtt
@@ -41,6 +42,11 @@ type payload struct {
 }
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--version" {
+		version.Print("sd-report-mqtt-client")
+		return
+	}
+
 	cfg, err := config.LoadMQTT()
 	if err != nil {
 		slog.Error("Failed to load configuration", "error", err)

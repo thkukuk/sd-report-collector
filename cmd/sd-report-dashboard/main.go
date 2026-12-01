@@ -11,9 +11,14 @@ import (
 
 	"sd-report-collector/internal/config"
 	"sd-report-collector/internal/dashboard"
+	"sd-report-collector/internal/version"
 )
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--version" {
+		version.Print("sd-report-dashboard")
+		return
+	}
 	if len(os.Args) != 3 {
 		slog.Error("Usage: sd-report-dashboard <sign-status> <path-to-saved-report>")
 		os.Exit(2)

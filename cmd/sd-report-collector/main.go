@@ -16,6 +16,7 @@ import (
 
 	"sd-report-collector/internal/config"
 	"sd-report-collector/internal/server"
+	"sd-report-collector/internal/version"
 )
 
 // replaceLevelAttr renders config.LevelCritical as "CRITICAL" instead of
@@ -31,7 +32,13 @@ func replaceLevelAttr(groups []string, a slog.Attr) slog.Attr {
 
 func main() {
 	dumpConfig := flag.Bool("dump-config", false, "print the merged configuration for the server and every bundled plugin (Dashboard, MQTT, InfluxDB), then exit")
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
+
+	if *showVersion {
+		version.Print("sd-report-collector")
+		return
+	}
 
 	if *dumpConfig {
 		if err := config.DumpAll(os.Stdout); err != nil {

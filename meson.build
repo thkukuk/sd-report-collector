@@ -35,11 +35,14 @@ binaries = {
   'sd-report-mqtt-client': get_option('bindir'),
 }
 
+version_ldflags = '-X sd-report-collector/internal/version.Name=' + meson.project_name() + ' -X sd-report-collector/internal/version.Version=' + meson.project_version()
+
 built_binaries = {}
 foreach name, install_subdir : binaries
   built_binaries += {name: custom_target(name,
     output: name,
     command: [go, '-C', source_root, 'build', '-buildmode=pie',
+              '-ldflags', version_ldflags,
               '-o', meson.current_build_dir() / name, './cmd/' + name],
     env: go_env,
     build_always_stale: true,
