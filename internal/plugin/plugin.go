@@ -5,6 +5,7 @@ package plugin
 import (
 	"context"
 	"log/slog"
+	"os"
 	"os/exec"
 	"time"
 
@@ -36,5 +37,10 @@ func runOne(p config.Plugin, timeout time.Duration, signStatus, fullPath string)
 		slog.Error("Plugin failed", "plugin", p.Name, "path", p.Path, "report", fullPath, "sign_status", signStatus, "error", err, "output", string(output))
 		return
 	}
+	// Plugins log their own results (e.g. the dashboard plugin logs which
+	// HTML file it wrote) via slog to their own stderr, which CombinedOutput
+	// captured above instead of letting it reach the journal directly; write
+	// it through here so it isn't lost on the success path.
+	os.Stderr.Write(output)
 	slog.Debug("Plugin finished", "plugin", p.Name, "path", p.Path, "report", fullPath, "sign_status", signStatus)
 }
