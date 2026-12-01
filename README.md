@@ -128,6 +128,12 @@ REPORT_KEY=/etc/sd-report-collector/clients/<client-name>.key
 
 See `dist/sd-report-collector.conf` for all keys and their defaults.
 
+Run `sd-report-collector -dump-config` to print the fully merged
+configuration (base file plus every `.d` drop-in) for the server and every
+bundled plugin (Dashboard, MQTT, InfluxDB), whether or not that plugin is
+enabled in `[Plugins]`. Secrets (the MQTT password and InfluxDB token) are
+redacted, so the output is safe to paste into a bug report.
+
 ## Certificate management
 
 `sd-report-certs` generates the CA, server certificate, and client

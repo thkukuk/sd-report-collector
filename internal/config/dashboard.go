@@ -78,3 +78,9 @@ func splitCSV(s string) []string {
 	}
 	return result
 }
+
+// joinCSV is splitCSV's inverse, for re-emitting a parsed list as the
+// comma-separated form it was read from.
+func joinCSV(items []string) string {
+	return strings.Join(items, ",")
+}

@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"log/slog"
 	"net/http"
 	"os"
@@ -29,6 +30,17 @@ func replaceLevelAttr(groups []string, a slog.Attr) slog.Attr {
 }
 
 func main() {
+	dumpConfig := flag.Bool("dump-config", false, "print the merged configuration for the server and every bundled plugin (Dashboard, MQTT, InfluxDB), then exit")
+	flag.Parse()
+
+	if *dumpConfig {
+		if err := config.DumpAll(os.Stdout); err != nil {
+			slog.Error("Failed to dump configuration", "error", err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	cfg, err := config.Load()
 	if err != nil {
 		slog.Error("Failed to load configuration", "error", err)
