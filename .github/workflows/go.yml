@@ -24,10 +24,10 @@ jobs:
     - name: Install meson and ninja
       run: |
         sudo apt-get update
-        sudo apt-get install -y meson ninja-build
+        sudo apt-get install -y meson ninja-build xsltproc docbook-xsl-ns docbook5-xml
 
     - name: Setup build directory
-      run: meson setup build
+      run: meson setup build --auto-features=enabled
 
     - name: Build
       run: meson compile -C build

@@ -1,0 +1,305 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<refentry xmlns="http://docbook.org/ns/docbook" version="5.0" xml:id="sd-report-collector">
+  <refmeta>
+    <refentrytitle>sd-report-collector</refentrytitle>
+    <manvolnum>8</manvolnum>
+    <refmiscinfo class="source">sd-report-collector %version%</refmiscinfo>
+    <refmiscinfo class="manual">sd-report-collector</refmiscinfo>
+  </refmeta>
+
+  <refnamediv>
+    <refname>sd-report-collector</refname>
+    <refname>sd-report-collector.service</refname>
+    <refpurpose>mTLS collecting server for systemd-report uploads</refpurpose>
+  </refnamediv>
+
+  <refsynopsisdiv>
+    <cmdsynopsis>
+      <command>sd-report-collector.service</command>
+    </cmdsynopsis>
+    <cmdsynopsis>
+      <command>/usr/lib/sd-report-collector/sd-report-collector</command>
+      <arg choice="opt">--dump-config</arg>
+      <arg choice="opt">--version</arg>
+    </cmdsynopsis>
+  </refsynopsisdiv>
+
+  <refsect1>
+    <title>Description</title>
+    <para>
+      <command>sd-report-collector</command> is the server counterpart of
+      <citerefentry><refentrytitle>systemd-report</refentrytitle><manvolnum>1</manvolnum></citerefentry>'s
+      <command>upload</command> command: it accepts report pushes over
+      mutual TLS (mTLS), stores each one zstd-compressed under a
+      per-hostname directory, and hands each saved report off to a
+      configurable set of plugins.
+    </para>
+    <para>
+      Reports are accepted as an HTTP <literal>POST</literal> to
+      <varname>ListenAddress</varname>'s <varname>ListenPath</varname>
+      (<literal>/report</literal> by default), on a TLS listener presenting
+      <varname>ServerCertificateFile</varname>/<varname>ServerKeyFile</varname>
+      and requiring every client to present a certificate signed by
+      <varname>ClientCAFile</varname>; mTLS is mandatory and a client without
+      such a certificate is rejected at the TLS handshake. The client
+      certificate's CommonName determines the hostname the report is stored
+      and processed under, regardless of what hostname the report body
+      itself claims.
+      <citerefentry><refentrytitle>sd-report-certs</refentrytitle><manvolnum>8</manvolnum></citerefentry>
+      generates the CA, server certificate, and client certificates this
+      requires.
+    </para>
+    <para>
+      A successfully received report is written as
+      <filename><replaceable>BaseDirectory</replaceable>/<replaceable>hostname</replaceable>/<replaceable>hostname</replaceable>-<replaceable>timestamp</replaceable>.json.zst</filename>.
+      Once <varname>MaxReportsPerHost</varname> is exceeded for a host, its
+      oldest saved reports are deleted. Every configured plugin (see
+      "Plugins" below) is then invoked once, in key-sorted order, as
+      <literal><replaceable>path</replaceable> <replaceable>sign-status</replaceable> <replaceable>full-path-to-saved-report</replaceable></literal>,
+      and given <varname>PluginTimeoutSec</varname> seconds to finish before
+      being killed.
+    </para>
+  </refsect1>
+
+  <refsect1>
+    <title>Options</title>
+    <variablelist>
+      <varlistentry>
+        <term><option>--dump-config</option></term>
+        <listitem>
+          <para>
+            Print the fully merged configuration (the base configuration
+            file plus every <filename>.d</filename> drop-in; see
+            <citerefentry><refentrytitle>sd-report-collector.conf</refentrytitle><manvolnum>5</manvolnum></citerefentry>)
+            for the server and every bundled plugin (Dashboard, MQTT,
+            InfluxDB) to standard output, whether or not that plugin is
+            enabled in the <literal>[Plugins]</literal> section, then exit
+            without starting the server. Secrets
+            (<varname>Password</varname> in <literal>[MQTT]</literal> and
+            <varname>Token</varname> in <literal>[InfluxDB]</literal>) are
+            redacted, so the output is safe to paste into a bug report.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><option>--version</option></term>
+        <listitem>
+          <para>Print the program's name and version, then exit.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </refsect1>
+
+  <refsect1>
+    <title>Verifying Signed Reports</title>
+    <para>
+      <command>systemd-report upload --sign=</command> (see
+      <citerefentry><refentrytitle>systemd-report-sign-plain</refentrytitle><manvolnum>8</manvolnum></citerefentry>)
+      signs a report with a self-generated Ed25519 host key.
+      <command>sd-report-collector</command> always checks that the report's
+      embedded public key matches the one attached to the signature and that
+      the signature verifies against them; a mismatch or bad signature
+      quarantines the report under <varname>QuarantineDirectory</varname>
+      instead of <varname>BaseDirectory</varname>, logs it as a critical
+      error, and skips every plugin for it.
+    </para>
+    <para>
+      That alone only proves the report was not altered after signing, not
+      that the key belongs to the host it claims to be from, since the key
+      is self-generated and travels in the same payload it signs. To turn
+      verification into an actual identity check,
+      <command>sd-report-collector</command> pins each host to a key using
+      three tiers, checked in order:
+    </para>
+    <variablelist>
+      <varlistentry>
+        <term><literal>trusted</literal></term>
+        <listitem>
+          <para>
+            A key file exists at
+            <filename><replaceable>TrustedKeysDirectory</replaceable>/<replaceable>hostname</replaceable>.pem</filename>.
+            This directory is meant to be populated by the administrator, by
+            copying the public key off the client machine over a channel
+            independent of the report upload path. This is the only tier
+            that actually authenticates the sender.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>known</literal></term>
+        <listitem>
+          <para>
+            No trusted key exists, but a key was already learned from an
+            earlier report under
+            <filename><replaceable>KnownKeysDirectory</replaceable>/<replaceable>hostname</replaceable>.pem</filename>.
+            The new report's key must match it exactly; a mismatch is
+            treated as a possible key rotation or spoofing attempt and the
+            report is quarantined.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>first-seen</literal></term>
+        <listitem>
+          <para>
+            No key exists in either directory yet. The report's own key is
+            accepted trust-on-first-use and saved to
+            <filename><replaceable>KnownKeysDirectory</replaceable>/<replaceable>hostname</replaceable>.pem</filename>
+            for next time.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>unsigned</literal></term>
+        <listitem>
+          <para>The report carried no systemd-report signature at all.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>
+      This sign-status is passed as each plugin's first argument, and shown
+      by the Dashboard and InfluxDB plugins.
+    </para>
+  </refsect1>
+
+  <refsect1>
+    <title>Plugins</title>
+    <para>
+      Each entry in the <literal>[Plugins]</literal> section of
+      <citerefentry><refentrytitle>sd-report-collector.conf</refentrytitle><manvolnum>5</manvolnum></citerefentry>
+      names an external program invoked, in key-sorted order, after a report
+      has been saved. Three plugins are bundled:
+    </para>
+    <variablelist>
+      <varlistentry>
+        <term><command>sd-report-dashboard</command></term>
+        <listitem>
+          <para>
+            Renders the saved report as a static, self-contained HTML
+            dashboard, configured via the <literal>[Dashboard]</literal>
+            section.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><command>sd-report-influxdb</command></term>
+        <listitem>
+          <para>
+            Exports the saved report's metrics to InfluxDB, configured via
+            the <literal>[InfluxDB]</literal> section.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><command>sd-report-mqtt</command></term>
+        <listitem>
+          <para>
+            Publishes a summary of the saved report's key health indicators
+            to an MQTT broker, configured via the <literal>[MQTT]</literal>
+            section.
+          </para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>
+      All three are installed to
+      <filename>/usr/lib/sd-report-collector/</filename> and are enabled or
+      disabled independently by adding or removing their
+      <literal>[Plugins]</literal> entry; see the <literal>README.md</literal>
+      shipped with the source for each plugin's full behaviour and output
+      format.
+    </para>
+  </refsect1>
+
+  <refsect1>
+    <title>Signals</title>
+    <variablelist>
+      <varlistentry>
+        <term><literal>SIGTERM</literal>, <literal>SIGINT</literal></term>
+        <listitem>
+          <para>
+            Stop accepting new connections and shut down gracefully, waiting
+            up to 30 seconds for in-flight requests to finish.
+          </para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </refsect1>
+
+  <refsect1>
+    <title>Files</title>
+    <variablelist>
+      <varlistentry>
+        <term><filename>/usr/lib/sd-report-collector/sd-report-collector</filename></term>
+        <listitem>
+          <para>The server binary.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>/usr/lib/sd-report-collector/sd-report-collector.conf</filename></term>
+        <listitem>
+          <para>
+            The vendor default configuration file; see
+            <citerefentry><refentrytitle>sd-report-collector.conf</refentrytitle><manvolnum>5</manvolnum></citerefentry>.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>/var/lib/sd-report-collector/reports/</filename></term>
+        <listitem>
+          <para>
+            Default <varname>BaseDirectory</varname>: saved, verified
+            reports, one subdirectory per hostname.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>/var/lib/sd-report-collector/quarantine/</filename></term>
+        <listitem>
+          <para>
+            Default <varname>QuarantineDirectory</varname>: reports whose
+            signature failed to verify.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>/var/lib/sd-report-collector/clients.sign/</filename></term>
+        <listitem>
+          <para>Default <varname>KnownKeysDirectory</varname>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>/etc/sd-report-collector/clients.sign/</filename></term>
+        <listitem>
+          <para>Default <varname>TrustedKeysDirectory</varname>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>/etc/ssl/certs/sd-report-collector.pem</filename></term>
+        <term><filename>/etc/ssl/private/sd-report-collector.pem</filename></term>
+        <term><filename>/etc/ssl/sd-report-collector/ca.pem</filename></term>
+        <listitem>
+          <para>
+            Default <varname>ServerCertificateFile</varname>,
+            <varname>ServerKeyFile</varname>, and <varname>ClientCAFile</varname>.
+            <citerefentry><refentrytitle>sd-report-certs</refentrytitle><manvolnum>8</manvolnum></citerefentry>
+            instead points these at certificates it generates below
+            <filename>/etc/sd-report-collector</filename>, via a
+            configuration drop-in.
+          </para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </refsect1>
+
+  <refsect1>
+    <title>See Also</title>
+    <para>
+      <citerefentry><refentrytitle>sd-report-certs</refentrytitle><manvolnum>8</manvolnum></citerefentry>,
+      <citerefentry><refentrytitle>sd-report-collector.conf</refentrytitle><manvolnum>5</manvolnum></citerefentry>,
+      <citerefentry><refentrytitle>systemd-report</refentrytitle><manvolnum>1</manvolnum></citerefentry>,
+      <citerefentry><refentrytitle>systemd-report-sign-plain</refentrytitle><manvolnum>8</manvolnum></citerefentry>,
+      <citerefentry><refentrytitle>systemd.service</refentrytitle><manvolnum>5</manvolnum></citerefentry>
+    </para>
+  </refsect1>
+</refentry>

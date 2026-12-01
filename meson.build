@@ -63,3 +63,4 @@ run_target('tidy', command: [go, '-C', source_root, 'mod', 'tidy'])
 run_target('update', command: [go, '-C', source_root, 'get', '-v', '-u', './...'])
 
 subdir('dist')
+subdir('man')

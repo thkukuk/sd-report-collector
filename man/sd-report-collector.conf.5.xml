@@ -1,0 +1,666 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<refentry xmlns="http://docbook.org/ns/docbook" xmlns:xlink="http://www.w3.org/1999/xlink" version="5.0" xml:id="sd-report-collector.conf">
+  <refmeta>
+    <refentrytitle>sd-report-collector.conf</refentrytitle>
+    <manvolnum>5</manvolnum>
+    <refmiscinfo class="source">sd-report-collector %version%</refmiscinfo>
+    <refmiscinfo class="manual">sd-report-collector.conf</refmiscinfo>
+  </refmeta>
+
+  <refnamediv>
+    <refname>sd-report-collector.conf</refname>
+    <refpurpose>configuration file for sd-report-collector</refpurpose>
+  </refnamediv>
+
+  <refsynopsisdiv>
+    <para>
+      <filename>/etc/sd-report-collector/sd-report-collector.conf</filename>
+    </para>
+    <para>
+      <filename>/etc/sd-report-collector/sd-report-collector.conf.d/*.conf</filename>
+    </para>
+    <para>
+      <filename>/run/sd-report-collector/sd-report-collector.conf</filename>
+    </para>
+    <para>
+      <filename>/run/sd-report-collector/sd-report-collector.conf.d/*.conf</filename>
+    </para>
+    <para>
+      <filename>/usr/lib/sd-report-collector/sd-report-collector.conf</filename>
+    </para>
+    <para>
+      <filename>/usr/lib/sd-report-collector/sd-report-collector.conf.d/*.conf</filename>
+    </para>
+  </refsynopsisdiv>
+
+  <refsect1>
+    <title>Description</title>
+    <para>
+      <filename>sd-report-collector.conf</filename> configures
+      <citerefentry><refentrytitle>sd-report-collector</refentrytitle><manvolnum>8</manvolnum></citerefentry>
+      and its bundled plugins, <command>sd-report-dashboard</command>,
+      <command>sd-report-mqtt</command>, and
+      <command>sd-report-influxdb</command>.
+    </para>
+  </refsect1>
+
+  <refsect1>
+    <title>Configuration Directories and Precedence</title>
+    <para>
+      The configuration is read following the
+      <link xlink:href="https://uapi-group.org/specifications/specs/configuration_files_specification/">UAPI
+      Configuration Files Specification</link>, via
+      <citerefentry><refentrytitle>libeconf</refentrytitle><manvolnum>3</manvolnum></citerefentry>.
+      The main configuration file <filename>sd-report-collector.conf</filename>
+      is looked up in the <literal>sd-report-collector</literal> namespace
+      below the following directories, listed here from lowest to highest
+      precedence; only the single highest-precedence file found is used:
+    </para>
+    <variablelist>
+      <varlistentry>
+        <term><filename>/usr/lib/sd-report-collector/</filename></term>
+        <listitem>
+          <para>
+            Vendor defaults shipped by the distribution package. Files here
+            should not be edited by the administrator, as they may be
+            overwritten on package updates.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>/run/sd-report-collector/</filename></term>
+        <listitem>
+          <para>Runtime configuration, for example generated at boot.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>/etc/sd-report-collector/</filename></term>
+        <listitem>
+          <para>
+            Local administrator configuration. A file here takes precedence
+            over both of the above.
+          </para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>
+      In addition to the main configuration file, drop-in files with a
+      <filename>.conf</filename> suffix are read from a
+      <filename>sd-report-collector.conf.d/</filename> directory located
+      next to the main file in each of the directories above. Unlike the
+      main file, drop-ins from all three directories are merged together,
+      with <filename>/etc</filename> again taking precedence over
+      <filename>/run</filename> and <filename>/usr/lib</filename> for any
+      key set in more than one of them. This is why the shipped main
+      configuration file is installed under
+      <filename>/usr/lib/sd-report-collector/</filename>: administrators are
+      expected to override or extend it incrementally with drop-ins under
+      <filename>/etc/sd-report-collector/sd-report-collector.conf.d/</filename>
+      rather than editing it, or replacing it, directly.
+    </para>
+    <para>
+      Run <command>sd-report-collector --dump-config</command> to print the
+      fully merged configuration actually in effect, for the server and
+      every bundled plugin whether or not it is currently enabled; see
+      <citerefentry><refentrytitle>sd-report-collector</refentrytitle><manvolnum>8</manvolnum></citerefentry>.
+    </para>
+  </refsect1>
+
+  <refsect1>
+    <title>File Format</title>
+    <para>
+      The file uses a simple INI-style syntax. It is organized into sections
+      (groups) and
+      <varname>key</varname>=<varname>value</varname> assignments.
+      Everything following a <literal>#</literal> character is treated as a
+      comment and ignored. Values of type integer must be a positive decimal
+      number, and values of type boolean must be
+      <option>true</option>/<option>false</option>.
+    </para>
+  </refsect1>
+
+  <refsect1>
+    <title>Sections</title>
+    <variablelist>
+      <varlistentry>
+        <term><literal>[Global]</literal></term>
+        <listitem>
+          <para>
+            A <varname>LogLevel</varname> set here takes precedence over a
+            <varname>LogLevel</varname> set in any other section, letting a
+            single setting control the log level of the server and every
+            plugin at once.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>[Server]</literal></term>
+        <listitem>
+          <para>Options controlling <command>sd-report-collector</command> itself.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>[Plugins]</literal></term>
+        <listitem>
+          <para>
+            The set of plugins run after a report has been saved.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>[Dashboard]</literal></term>
+        <listitem>
+          <para>Options for the <command>sd-report-dashboard</command> plugin.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>[MQTT]</literal></term>
+        <listitem>
+          <para>Options for the <command>sd-report-mqtt</command> plugin.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>[InfluxDB]</literal></term>
+        <listitem>
+          <para>Options for the <command>sd-report-influxdb</command> plugin.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </refsect1>
+
+  <refsect1>
+    <title>Options in section [Global]</title>
+    <variablelist>
+      <varlistentry>
+        <term><varname>LogLevel</varname></term>
+        <listitem>
+          <para>
+            Minimum log level for the server and every plugin:
+            <literal>debug</literal>, <literal>info</literal>,
+            <literal>warn</literal>, or <literal>error</literal>. Takes
+            precedence over a <varname>LogLevel</varname> set in
+            <literal>[Server]</literal>, <literal>[Dashboard]</literal>,
+            <literal>[MQTT]</literal>, or <literal>[InfluxDB]</literal> if
+            set here.
+          </para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </refsect1>
+
+  <refsect1>
+    <title>Options in section [Server]</title>
+    <variablelist>
+      <varlistentry>
+        <term><varname>ListenAddress</varname></term>
+        <listitem>
+          <para>
+            Address:port to listen on. The built-in default is
+            <option>0.0.0.0:8443</option>.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>ListenPath</varname></term>
+        <listitem>
+          <para>
+            HTTP path reports are POSTed to; point
+            <command>systemd-report</command>'s <option>--url</option> at
+            this path. The built-in default is <option>/report</option>.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>BaseDirectory</varname></term>
+        <listitem>
+          <para>
+            Root directory under which
+            <filename><replaceable>hostname</replaceable>/<replaceable>hostname</replaceable>-<replaceable>timestamp</replaceable>.json.zst</filename>
+            files are written. The built-in default is
+            <option>/var/lib/sd-report-collector/reports</option>.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>QuarantineDirectory</varname></term>
+        <listitem>
+          <para>
+            Root directory (same layout as <varname>BaseDirectory</varname>)
+            that signed reports are written to instead, when their
+            systemd-report signature fails to verify. These are logged as a
+            critical error and are never passed to plugins; an administrator
+            should look into them. The built-in default is
+            <option>/var/lib/sd-report-collector/quarantine</option>.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>ServerCertificateFile</varname></term>
+        <term><varname>ServerKeyFile</varname></term>
+        <listitem>
+          <para>
+            Server TLS certificate and private key presented to clients. The
+            built-in defaults are
+            <option>/etc/ssl/certs/sd-report-collector.pem</option> and
+            <option>/etc/ssl/private/sd-report-collector.pem</option>.
+            <citerefentry><refentrytitle>sd-report-certs</refentrytitle><manvolnum>8</manvolnum></citerefentry>
+            overrides both via a configuration drop-in.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>ClientCAFile</varname></term>
+        <listitem>
+          <para>
+            CA bundle used to verify client certificates. mTLS is mandatory:
+            clients without a certificate signed by this CA are rejected at
+            the TLS handshake. The built-in default is
+            <option>/etc/ssl/sd-report-collector/ca.pem</option>.
+            <citerefentry><refentrytitle>sd-report-certs</refentrytitle><manvolnum>8</manvolnum></citerefentry>
+            overrides this via a configuration drop-in.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>TrustedKeysDirectory</varname></term>
+        <listitem>
+          <para>
+            Directory of administrator-provisioned per-host public keys,
+            named <filename><replaceable>hostname</replaceable>.pem</filename>,
+            used to verify a signed report's systemd-report "plain"
+            signature. A key placed here must have been copied from the
+            client machine over a channel the administrator trusts; it is
+            the only tier that actually authenticates the sender (see
+            "Verifying Signed Reports" in
+            <citerefentry><refentrytitle>sd-report-collector</refentrytitle><manvolnum>8</manvolnum></citerefentry>).
+            Takes precedence over <varname>KnownKeysDirectory</varname> for
+            any host that has an entry here. The built-in default is
+            <option>/etc/sd-report-collector/clients.sign</option>.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>KnownKeysDirectory</varname></term>
+        <listitem>
+          <para>
+            Directory <command>sd-report-collector</command> uses to
+            remember, per host, the public key of the first signed report it
+            ever saw from that host (trust-on-first-use). Created and
+            written to automatically; an administrator does not need to
+            populate it. A host with an entry under
+            <varname>TrustedKeysDirectory</varname> never consults this. The
+            built-in default is
+            <option>/var/lib/sd-report-collector/clients.sign</option>.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>MaxReportSizeBytes</varname></term>
+        <listitem>
+          <para>
+            Reject request bodies larger than this many bytes. The built-in
+            default is <option>10485760</option> (10 MiB).
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>MaxReportsPerHost</varname></term>
+        <listitem>
+          <para>
+            Keep at most this many saved report files per host; the oldest
+            are deleted once a host exceeds it. The built-in default,
+            <option>2016</option>, keeps roughly 7 days of reports at the
+            standard 5-minute reporting interval. <option>0</option> disables
+            pruning.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>PluginTimeoutSec</varname></term>
+        <listitem>
+          <para>
+            Per-plugin execution timeout, in seconds. The built-in default
+            is <option>30</option>.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>LogLevel</varname></term>
+        <listitem>
+          <para>
+            Minimum log level: <literal>debug</literal>,
+            <literal>info</literal>, <literal>warn</literal>, or
+            <literal>error</literal>. The built-in default is
+            <option>info</option>. Overridden by <varname>LogLevel</varname>
+            in <literal>[Global]</literal> if set there.
+          </para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </refsect1>
+
+  <refsect1>
+    <title>Options in section [Plugins]</title>
+    <para>
+      Each key names a plugin to run (in key-sorted order) after a report
+      has been saved; the value is the full path to the plugin's executable.
+      Each plugin is invoked as
+      <literal><replaceable>path</replaceable> <replaceable>sign-status</replaceable> <replaceable>full-path-to-saved-report</replaceable></literal>,
+      where <replaceable>sign-status</replaceable> is one of
+      <literal>unsigned</literal>, <literal>trusted</literal>,
+      <literal>known</literal>, or <literal>first-seen</literal> (see
+      "Verifying Signed Reports" in
+      <citerefentry><refentrytitle>sd-report-collector</refentrytitle><manvolnum>8</manvolnum></citerefentry>).
+      Key names are arbitrary but must be unique, so that drop-ins can add
+      further entries without having to repeat this section. The shipped
+      default configuration enables the Dashboard plugin:
+    </para>
+    <programlisting>
+[Plugins]
+dashboard=/usr/lib/sd-report-collector/sd-report-dashboard
+#influxdb=/usr/lib/sd-report-collector/sd-report-influxdb
+#mqtt=/usr/lib/sd-report-collector/sd-report-mqtt
+    </programlisting>
+  </refsect1>
+
+  <refsect1>
+    <title>Options in section [Dashboard]</title>
+    <variablelist>
+      <varlistentry>
+        <term><varname>OutputDirectory</varname></term>
+        <listitem>
+          <para>
+            Directory
+            <filename><replaceable>hostname</replaceable>.html</filename>
+            dashboards are written into. Each host's dashboard is
+            overwritten in place as new reports arrive. The built-in default
+            is <option>/var/lib/sd-report-collector/dashboards</option>.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>TemplateFile</varname></term>
+        <listitem>
+          <para>
+            Path to an HTML template overriding the one compiled into the
+            binary. Must contain the <literal>__REPORT_JSON__</literal>,
+            <literal>__DESCRIBE_JSON__</literal>,
+            <literal>__ERRNO_JSON__</literal>, <literal>__HOSTS_JSON__</literal>,
+            <literal>__CURRENT_HOST_JSON__</literal>, and
+            <literal>__SIGN_STATUS_JSON__</literal> placeholders. Unset by
+            default, which uses the built-in template.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>DescribeFile</varname></term>
+        <listitem>
+          <para>
+            Path to a <command>systemd-report describe</command> dump, used
+            to annotate metrics with their type and description. Unset by
+            default, which omits per-metric type/description annotations.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>Hosts</varname></term>
+        <listitem>
+          <para>
+            Comma-separated list of hostnames offered by the dashboard's
+            host switcher, letting an administrator jump between the
+            dashboards generated for different machines. The current host is
+            always included even if missing here. Unset by default, which
+            hides the switcher.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>StaleMinutes</varname></term>
+        <listitem>
+          <para>
+            How long, in minutes, since a host's last report before the
+            overview index marks it as overdue (shown in red). The built-in
+            default is <option>30</option>.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>LogLevel</varname></term>
+        <listitem>
+          <para>
+            Minimum log level: <literal>debug</literal>,
+            <literal>info</literal>, <literal>warn</literal>, or
+            <literal>error</literal>. The built-in default is
+            <option>info</option>. Overridden by <varname>LogLevel</varname>
+            in <literal>[Global]</literal> if set there.
+          </para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </refsect1>
+
+  <refsect1>
+    <title>Options in section [MQTT]</title>
+    <variablelist>
+      <varlistentry>
+        <term><varname>Broker</varname></term>
+        <listitem>
+          <para>
+            MQTT broker hostname or IP. The built-in default is
+            <option>localhost</option>.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>Port</varname></term>
+        <listitem>
+          <para>
+            MQTT broker port. The built-in default is <option>1883</option>.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>TLS</varname></term>
+        <listitem>
+          <para>
+            A boolean value which connects via TLS
+            (<literal>ssl://</literal>) instead of plain TCP
+            (<literal>tcp://</literal>). The built-in default is
+            <option>false</option>.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>ClientID</varname></term>
+        <listitem>
+          <para>
+            Client ID this plugin connects to the broker with. The process
+            ID is appended automatically so concurrent invocations never
+            collide on it. The built-in default is
+            <option>sd-report-collector</option>.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>TopicPrefix</varname></term>
+        <listitem>
+          <para>
+            Topic prefix; each report is published to
+            <literal><replaceable>TopicPrefix</replaceable>/<replaceable>hostname</replaceable></literal>.
+            The built-in default is <option>sd-report-collector</option>.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>Username</varname></term>
+        <term><varname>Password</varname></term>
+        <listitem>
+          <para>
+            Broker authentication, if required. Both are unset by default.
+            <varname>Password</varname> can also be set via the
+            <envar>MQTT_PASSWORD</envar> environment variable, which takes
+            precedence and avoids storing credentials in this file.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>QoS</varname></term>
+        <listitem>
+          <para>
+            MQTT quality-of-service level (<option>0</option>,
+            <option>1</option>, or <option>2</option>) used to publish. The
+            built-in default is <option>0</option>.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>Retain</varname></term>
+        <listitem>
+          <para>
+            A boolean value which marks published messages as retained, so a
+            client that subscribes later still immediately gets each host's
+            last known state. The built-in default is <option>true</option>.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>LogLevel</varname></term>
+        <listitem>
+          <para>
+            Minimum log level: <literal>debug</literal>,
+            <literal>info</literal>, <literal>warn</literal>, or
+            <literal>error</literal>. The built-in default is
+            <option>info</option>. Overridden by <varname>LogLevel</varname>
+            in <literal>[Global]</literal> if set there.
+          </para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </refsect1>
+
+  <refsect1>
+    <title>Options in section [InfluxDB]</title>
+    <variablelist>
+      <varlistentry>
+        <term><varname>Server</varname></term>
+        <listitem>
+          <para>
+            InfluxDB server hostname or IP. The built-in default is
+            <option>localhost</option>.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>Port</varname></term>
+        <listitem>
+          <para>
+            InfluxDB server port. The built-in default is
+            <option>8086</option>.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>TLS</varname></term>
+        <listitem>
+          <para>
+            A boolean value which connects via https instead of http. The
+            built-in default is <option>false</option>.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>Bucket</varname></term>
+        <listitem>
+          <para>
+            Bucket (InfluxDB v2) or database (v1) metrics are written into.
+            The built-in default is <option>sd-report-collector</option>.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>Organization</varname></term>
+        <listitem>
+          <para>
+            Organization owning <varname>Bucket</varname>. Required for
+            InfluxDB v2, ignored by v1. Unset by default.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>Token</varname></term>
+        <listitem>
+          <para>
+            Authentication token (InfluxDB v2) or
+            <literal><replaceable>username</replaceable>:<replaceable>password</replaceable></literal>
+            (InfluxDB v1). Unset by default. Can also be set via the
+            <envar>INFLUXDB_TOKEN</envar> environment variable, which takes
+            precedence and avoids storing credentials in this file.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>ExcludeMetrics</varname></term>
+        <listitem>
+          <para>
+            Comma-separated list of metric family name patterns to exclude
+            from export. A pattern ending in <literal>*</literal> excludes
+            every family with that prefix; any other pattern must match a
+            family name exactly. Unset by default.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><varname>LogLevel</varname></term>
+        <listitem>
+          <para>
+            Minimum log level: <literal>debug</literal>,
+            <literal>info</literal>, <literal>warn</literal>, or
+            <literal>error</literal>. The built-in default is
+            <option>info</option>. Overridden by <varname>LogLevel</varname>
+            in <literal>[Global]</literal> if set there.
+          </para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </refsect1>
+
+  <refsect1>
+    <title>Example</title>
+    <example>
+      <title>/etc/sd-report-collector/sd-report-collector.conf.d/90-dashboard.conf</title>
+      <programlisting>
+[Dashboard]
+OutputDirectory=/srv/www/html/dashboards
+StaleMinutes=30
+      </programlisting>
+    </example>
+    <example>
+      <title>/etc/sd-report-collector/sd-report-collector.conf.d/90-influxdb.conf</title>
+      <programlisting>
+[Plugins]
+influxdb=/usr/lib/sd-report-collector/sd-report-influxdb
+
+[InfluxDB]
+Server=influxdb.example.com
+Bucket=sd-report-collector
+Organization=my-org
+Token=&lt;token&gt;
+ExcludeMetrics=io.systemd.Manager.*,io.systemd.Basic.CPUUsage
+      </programlisting>
+    </example>
+  </refsect1>
+
+  <refsect1>
+    <title>See Also</title>
+    <para>
+      <citerefentry><refentrytitle>sd-report-collector</refentrytitle><manvolnum>8</manvolnum></citerefentry>,
+      <citerefentry><refentrytitle>sd-report-certs</refentrytitle><manvolnum>8</manvolnum></citerefentry>,
+      <citerefentry><refentrytitle>systemd-report</refentrytitle><manvolnum>1</manvolnum></citerefentry>,
+      <citerefentry><refentrytitle>libeconf</refentrytitle><manvolnum>3</manvolnum></citerefentry>
+    </para>
+    <para>
+      <link xlink:href="https://uapi-group.org/specifications/specs/configuration_files_specification/">UAPI
+      Configuration Files Specification</link>
+    </para>
+  </refsect1>
+</refentry>

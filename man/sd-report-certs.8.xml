@@ -1,0 +1,277 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<refentry xmlns="http://docbook.org/ns/docbook" version="5.0" xml:id="sd-report-certs">
+  <refmeta>
+    <refentrytitle>sd-report-certs</refentrytitle>
+    <manvolnum>8</manvolnum>
+    <refmiscinfo class="source">sd-report-collector %version%</refmiscinfo>
+    <refmiscinfo class="manual">sd-report-collector</refmiscinfo>
+  </refmeta>
+
+  <refnamediv>
+    <refname>sd-report-certs</refname>
+    <refpurpose>manage the mTLS certificates used by sd-report-collector</refpurpose>
+  </refnamediv>
+
+  <refsynopsisdiv>
+    <cmdsynopsis>
+      <command>sd-report-certs</command>
+      <arg choice="plain">init</arg>
+      <arg choice="opt">--force</arg>
+      <arg choice="opt" rep="repeat">--san=<replaceable>name-or-ip</replaceable></arg>
+    </cmdsynopsis>
+    <cmdsynopsis>
+      <command>sd-report-certs</command>
+      <arg choice="plain">server</arg>
+      <arg choice="opt">--force</arg>
+      <arg choice="opt" rep="repeat">--san=<replaceable>name-or-ip</replaceable></arg>
+    </cmdsynopsis>
+    <cmdsynopsis>
+      <command>sd-report-certs</command>
+      <arg choice="plain">client</arg>
+      <arg choice="plain"><replaceable>name</replaceable></arg>
+      <arg choice="opt">--force</arg>
+    </cmdsynopsis>
+    <cmdsynopsis>
+      <command>sd-report-certs</command>
+      <arg choice="plain">--version</arg>
+    </cmdsynopsis>
+  </refsynopsisdiv>
+
+  <refsect1>
+    <title>Description</title>
+    <para>
+      <command>sd-report-certs</command> generates and manages the
+      self-signed certificate authority, server certificate, and client
+      certificates that
+      <citerefentry><refentrytitle>sd-report-collector</refentrytitle><manvolnum>8</manvolnum></citerefentry>
+      uses for mutual TLS (mTLS): the server presents its certificate to
+      connecting clients, and every client must in turn present a
+      certificate signed by the same CA, which
+      <command>sd-report-collector</command> is configured to trust via
+      <varname>ClientCAFile</varname>.
+    </para>
+    <para>
+      Everything it generates is stored below
+      <filename>/etc/sd-report-collector</filename>.
+    </para>
+  </refsect1>
+
+  <refsect1>
+    <title>Commands</title>
+    <variablelist>
+      <varlistentry>
+        <term><command>init</command>
+          <optional>--force</optional>
+          <optional>--san=<replaceable>name-or-ip</replaceable>…</optional>
+        </term>
+        <listitem>
+          <para>
+            Generates the CA (<filename>ca.pem</filename>,
+            <filename>ca.key</filename>) and, by calling the equivalent of
+            <command>server</command>, the server certificate and key
+            (<filename>server.pem</filename>, <filename>server.key</filename>),
+            all under <filename>/etc/sd-report-collector</filename>. It also
+            writes a configuration drop-in,
+            <filename>/etc/sd-report-collector/sd-report-collector.conf.d/certgen.conf</filename>,
+            pointing <varname>ServerCertificateFile</varname>,
+            <varname>ServerKeyFile</varname>, and <varname>ClientCAFile</varname>
+            (see
+            <citerefentry><refentrytitle>sd-report-collector.conf</refentrytitle><manvolnum>5</manvolnum></citerefentry>)
+            at the files it just generated.
+          </para>
+          <para>
+            <command>init</command> must be run once, as root (it writes
+            under <filename>/etc</filename>), before <command>server</command>
+            or <command>client</command> can be used. Without
+            <option>--force</option> it refuses to touch any file that
+            already exists. Rerunning it with <option>--force</option>
+            generates a new CA and invalidates every certificate previously
+            signed by the old one, including all client certificates; a
+            further client only needs another <command>sd-report-certs
+            client <replaceable>name</replaceable></command> afterwards.
+          </para>
+          <para>
+            The server certificate's Subject Alternative Name (SAN) list
+            always includes the machine's hostname and
+            <literal>localhost</literal>. TLS matches the address a client
+            actually connects to against that SAN list, never against the
+            certificate's CommonName, so any further hostname or IP address
+            clients use to reach the server (for example when passing
+            <option>--url=https://192.0.2.10:8443/report</option> to
+            <command>systemd-report upload</command>) must be added
+            explicitly with <option>--san</option> (repeatable), or the
+            upload fails with an error such as "no alternative certificate
+            subject name matches target ipv4 address".
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><command>server</command>
+          <optional>--force</optional>
+          <optional>--san=<replaceable>name-or-ip</replaceable>…</optional>
+        </term>
+        <listitem>
+          <para>
+            Regenerates only the server certificate and key
+            (<filename>server.pem</filename>, <filename>server.key</filename>),
+            signed by the existing CA, without touching the CA itself or any
+            client certificate. This is the way to add a SAN after the fact
+            (for example once it turns out clients need to reach the
+            collector by IP address) without invalidating client
+            certificates already issued: run <command>sd-report-certs server
+            --force --san=…</command> for every SAN the server certificate
+            needs.
+          </para>
+          <para>
+            The SAN list always includes the machine's hostname and
+            <literal>localhost</literal>, with every <option>--san</option>
+            argument added on top. Unlike repeated <command>client</command>
+            invocations, <option>--san</option> flags here replace the
+            previous extra SAN list rather than adding to it, so every SAN
+            the server certificate needs must be given each time, not just
+            the new one.
+          </para>
+          <para>
+            Without <option>--force</option> it refuses to overwrite an
+            existing server certificate or key. Requires a CA generated by a
+            prior <command>init</command>.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><command>client</command> <replaceable>name</replaceable>
+          <optional>--force</optional>
+        </term>
+        <listitem>
+          <para>
+            Generates a certificate and key for client
+            <replaceable>name</replaceable>
+            (<filename>clients/<replaceable>name</replaceable>.pem</filename>,
+            <filename>clients/<replaceable>name</replaceable>.key</filename>),
+            signed by the CA created by <command>init</command>.
+            <replaceable>name</replaceable> becomes both the certificate's
+            CommonName and its only SAN, and must match the hostname (as
+            printed by <citerefentry><refentrytitle>hostname</refentrytitle><manvolnum>1</manvolnum></citerefentry>
+            on the client) or IP address that client identifies itself as
+            when uploading reports, since
+            <command>sd-report-collector</command> derives the report-storage
+            hostname from the client certificate's CommonName.
+          </para>
+          <para>
+            The resulting <filename>.pem</filename>/<filename>.key</filename>
+            pair, together with <filename>ca.pem</filename>, must be copied
+            to the client; see "Quickstart" in
+            <citerefentry><refentrytitle>sd-report-collector</refentrytitle><manvolnum>8</manvolnum></citerefentry>.
+            Without <option>--force</option> this command refuses to
+            overwrite an existing client certificate or key. Requires a CA
+            generated by a prior <command>init</command>.
+          </para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </refsect1>
+
+  <refsect1>
+    <title>Options</title>
+    <variablelist>
+      <varlistentry>
+        <term><option>--force</option></term>
+        <listitem>
+          <para>
+            Overwrite files that would otherwise already exist. For
+            <command>init</command> this also generates a new CA, which
+            invalidates every certificate signed by the previous one; for
+            <command>server</command> and <command>client</command> only the
+            file(s) that command generates are replaced.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><option>--san</option>=<replaceable>name-or-ip</replaceable></term>
+        <listitem>
+          <para>
+            Add <replaceable>name-or-ip</replaceable> (a hostname or an IP
+            address) to the server certificate's Subject Alternative Name
+            list, in addition to the machine's hostname and
+            <literal>localhost</literal>, which are always included. May be
+            given multiple times. Only accepted by <command>init</command>
+            and <command>server</command>; for <command>server</command> it
+            replaces rather than extends any SAN list from a previous
+            invocation, so pass every SAN needed, not just the new one.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><option>--version</option></term>
+        <listitem>
+          <para>Print the program's name and version, then exit.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><option>-h</option></term>
+        <term><option>--help</option></term>
+        <listitem>
+          <para>
+            Print a usage message and exit. Given after a command (for
+            example <command>sd-report-certs init --help</command>), prints
+            that command's own options instead.
+          </para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </refsect1>
+
+  <refsect1>
+    <title>Files</title>
+    <variablelist>
+      <varlistentry>
+        <term><filename>/etc/sd-report-collector/ca.pem</filename></term>
+        <term><filename>/etc/sd-report-collector/ca.key</filename></term>
+        <listitem>
+          <para>The CA certificate and key, created by <command>init</command>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>/etc/sd-report-collector/server.pem</filename></term>
+        <term><filename>/etc/sd-report-collector/server.key</filename></term>
+        <listitem>
+          <para>
+            The server certificate and key, created by
+            <command>init</command> or <command>server</command>.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>/etc/sd-report-collector/clients/<replaceable>name</replaceable>.pem</filename></term>
+        <term><filename>/etc/sd-report-collector/clients/<replaceable>name</replaceable>.key</filename></term>
+        <listitem>
+          <para>
+            A client certificate and key, created by
+            <command>sd-report-certs client <replaceable>name</replaceable></command>.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>/etc/sd-report-collector/sd-report-collector.conf.d/certgen.conf</filename></term>
+        <listitem>
+          <para>
+            Configuration drop-in written by <command>init</command>,
+            pointing <varname>ServerCertificateFile</varname>,
+            <varname>ServerKeyFile</varname>, and <varname>ClientCAFile</varname>
+            at the generated server certificate, server key, and CA
+            certificate.
+          </para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </refsect1>
+
+  <refsect1>
+    <title>See Also</title>
+    <para>
+      <citerefentry><refentrytitle>sd-report-collector</refentrytitle><manvolnum>8</manvolnum></citerefentry>,
+      <citerefentry><refentrytitle>sd-report-collector.conf</refentrytitle><manvolnum>5</manvolnum></citerefentry>,
+      <citerefentry><refentrytitle>systemd-report</refentrytitle><manvolnum>1</manvolnum></citerefentry>
+    </para>
+  </refsect1>
+</refentry>

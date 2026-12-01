@@ -1,2 +1,4 @@
 option('vendor_libdir', type: 'string', value: 'lib/sd-report-collector',
        description: 'Install location (relative to prefix) for private binaries and data files')
+option('man', type: 'feature', value: 'auto',
+       description: 'Generate and install manual pages')
