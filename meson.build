@@ -14,7 +14,8 @@ go = find_program('go')
 
 source_root = meson.project_source_root()
 
-vendor_libdir = get_option('vendor_libdir')
+pkglibexecdir = get_option('libexecdir') / meson.project_name()
+pkgdatadir = get_option('datadir') / meson.project_name()
 
 go_env = environment()
 go_env.set('GOFLAGS', '')
@@ -28,10 +29,10 @@ go_env.set('GOCACHE', meson.project_build_root() / 'go-cache')
 
 binaries = {
   'sd-report-certs': get_option('bindir'),
-  'sd-report-collector': vendor_libdir,
-  'sd-report-dashboard': vendor_libdir,
-  'sd-report-influxdb': vendor_libdir,
-  'sd-report-mqtt': vendor_libdir,
+  'sd-report-collector': pkglibexecdir,
+  'sd-report-dashboard': pkglibexecdir,
+  'sd-report-influxdb': pkglibexecdir,
+  'sd-report-mqtt': pkglibexecdir,
   'sd-report-mqtt-client': get_option('bindir'),
 }
 

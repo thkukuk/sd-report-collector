@@ -245,7 +245,7 @@ report as a static, self-contained HTML dashboard. The shipped
 
 ```
 [Plugins]
-dashboard=/usr/lib/sd-report-collector/sd-report-dashboard
+dashboard=/usr/libexec/sd-report-collector/sd-report-dashboard
 ```
 
 It writes `<OutputDirectory>/<hostname>.html`, overwriting that host's
@@ -353,7 +353,7 @@ Point a `[Plugins]` entry at the built binary:
 
 ```
 [Plugins]
-influxdb=/usr/lib/sd-report-collector/sd-report-influxdb
+influxdb=/usr/libexec/sd-report-collector/sd-report-influxdb
 ```
 
 and configure the InfluxDB server to write to:
@@ -417,7 +417,7 @@ Point a `[Plugins]` entry at the built binary:
 
 ```
 [Plugins]
-mqtt=/usr/lib/sd-report-collector/sd-report-mqtt
+mqtt=/usr/libexec/sd-report-collector/sd-report-mqtt
 ```
 
 and configure the broker to publish to:

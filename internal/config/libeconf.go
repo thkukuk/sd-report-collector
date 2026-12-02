@@ -20,7 +20,7 @@ type keyFile struct {
 }
 
 // readConfig loads and merges "<project>/<configName>.<configSuffix>" from
-// /usr/lib (usrSubdir), /run and /etc, including ".d" drop-ins, per UAPI.6.
+// /usr/share (usrSubdir), /run and /etc, including ".d" drop-ins, per UAPI.6.
 func readConfig(project, usrSubdir, configName, configSuffix string) (*keyFile, error) {
 	f, err := econf.ReadConfig(project, usrSubdir, configName, configSuffix, "=", "#")
 	if errors.Is(err, econf.ErrNoFile) {

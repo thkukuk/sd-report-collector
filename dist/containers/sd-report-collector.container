@@ -6,7 +6,7 @@
 #   systemctl start sd-report-collector.service
 #
 # The container ships its own default config at
-# /usr/lib/sd-report-collector/sd-report-collector.conf, which is merged
+# /usr/share/sd-report-collector/sd-report-collector.conf, which is merged
 # (per UAPI.6) with whatever is found under /etc/sd-report-collector below.
 # Place sd-report-collector.conf and/or sd-report-collector.conf.d/*.conf
 # there to override settings, e.g. to point ServerCertificateFile,

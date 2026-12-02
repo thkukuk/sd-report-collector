@@ -7,7 +7,7 @@ import (
 
 func TestWriteDumpRedactsSecrets(t *testing.T) {
 	cfg := defaults()
-	cfg.Plugins = []Plugin{{Name: "dashboard", Path: "/usr/lib/sd-report-collector/sd-report-dashboard"}}
+	cfg.Plugins = []Plugin{{Name: "dashboard", Path: "/usr/libexec/sd-report-collector/sd-report-dashboard"}}
 	dashboard := dashboardDefaults()
 	mqtt := mqttDefaults()
 	mqtt.Password = "s3cret"
@@ -22,7 +22,7 @@ func TestWriteDumpRedactsSecrets(t *testing.T) {
 		"[Server]",
 		"ListenAddress=" + cfg.ListenAddress,
 		"[Plugins]",
-		"dashboard=/usr/lib/sd-report-collector/sd-report-dashboard",
+		"dashboard=/usr/libexec/sd-report-collector/sd-report-dashboard",
 		"[Dashboard]",
 		"[MQTT]",
 		"[InfluxDB]",

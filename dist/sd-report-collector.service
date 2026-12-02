@@ -4,7 +4,7 @@ After=network.target
 
 [Service]
 Type=simple
-ExecStart=/usr/lib/sd-report-collector/sd-report-collector
+ExecStart=/usr/libexec/sd-report-collector/sd-report-collector
 Restart=on-failure
 ProtectSystem=strict
 ProtectHome=yes

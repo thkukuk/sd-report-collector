@@ -22,12 +22,12 @@ foreach name : ['sd-report-certs', 'sd-report-collector', 'sd-report-mqtt-client
 endforeach
 
 install_data('sd-report-collector.conf',
-  install_dir: vendor_libdir,
+  install_dir: pkgdatadir,
   install_mode: 'rw-r--r--',
 )
 
 install_data('describe.v263',
-  install_dir: vendor_libdir,
+  install_dir: pkgdatadir,
   install_mode: 'rw-r--r--',
 )
 

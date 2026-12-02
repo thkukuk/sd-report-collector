@@ -22,4 +22,4 @@ EXPOSE 8443/tcp
 #HEALTHCHECK --interval=60s --timeout=15s \
 #            CMD curl --fail http://localhost:8080/healthz || exit 1
 
-CMD ["/usr/lib/sd-report-collector/sd-report-collector"]
+CMD ["/usr/libexec/sd-report-collector/sd-report-collector"]

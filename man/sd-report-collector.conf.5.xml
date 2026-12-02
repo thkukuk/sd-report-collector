@@ -26,10 +26,10 @@
       <filename>/run/sd-report-collector/sd-report-collector.conf.d/*.conf</filename>
     </para>
     <para>
-      <filename>/usr/lib/sd-report-collector/sd-report-collector.conf</filename>
+      <filename>/usr/share/sd-report-collector/sd-report-collector.conf</filename>
     </para>
     <para>
-      <filename>/usr/lib/sd-report-collector/sd-report-collector.conf.d/*.conf</filename>
+      <filename>/usr/share/sd-report-collector/sd-report-collector.conf.d/*.conf</filename>
     </para>
   </refsynopsisdiv>
 
@@ -58,7 +58,7 @@
     </para>
     <variablelist>
       <varlistentry>
-        <term><filename>/usr/lib/sd-report-collector/</filename></term>
+        <term><filename>/usr/share/sd-report-collector/</filename></term>
         <listitem>
           <para>
             Vendor defaults shipped by the distribution package. Files here
@@ -90,10 +90,10 @@
       next to the main file in each of the directories above. Unlike the
       main file, drop-ins from all three directories are merged together,
       with <filename>/etc</filename> again taking precedence over
-      <filename>/run</filename> and <filename>/usr/lib</filename> for any
+      <filename>/run</filename> and <filename>/usr/share</filename> for any
       key set in more than one of them. This is why the shipped main
       configuration file is installed under
-      <filename>/usr/lib/sd-report-collector/</filename>: administrators are
+      <filename>/usr/share/sd-report-collector/</filename>: administrators are
       expected to override or extend it incrementally with drop-ins under
       <filename>/etc/sd-report-collector/sd-report-collector.conf.d/</filename>
       rather than editing it, or replacing it, directly.
@@ -357,9 +357,9 @@
     </para>
     <programlisting>
 [Plugins]
-dashboard=/usr/lib/sd-report-collector/sd-report-dashboard
-#influxdb=/usr/lib/sd-report-collector/sd-report-influxdb
-#mqtt=/usr/lib/sd-report-collector/sd-report-mqtt
+dashboard=/usr/libexec/sd-report-collector/sd-report-dashboard
+#influxdb=/usr/libexec/sd-report-collector/sd-report-influxdb
+#mqtt=/usr/libexec/sd-report-collector/sd-report-mqtt
     </programlisting>
   </refsect1>
 
@@ -638,7 +638,7 @@ StaleMinutes=30
       <title>/etc/sd-report-collector/sd-report-collector.conf.d/90-influxdb.conf</title>
       <programlisting>
 [Plugins]
-influxdb=/usr/lib/sd-report-collector/sd-report-influxdb
+influxdb=/usr/libexec/sd-report-collector/sd-report-influxdb
 
 [InfluxDB]
 Server=influxdb.example.com

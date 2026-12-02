@@ -4,7 +4,7 @@ import "errors"
 
 const (
 	projectName  = "sd-report-collector"
-	usrSubdir    = "/usr/lib"
+	usrSubdir    = "/usr/share"
 	configName   = "sd-report-collector"
 	configSuffix = "conf"
 )
@@ -54,7 +54,7 @@ func defaults() Config {
 }
 
 // Load reads the merged sd-report-collector configuration from the standard
-// UAPI.6 search path (/usr/lib, /run, /etc, with .d drop-ins).
+// UAPI.6 search path (/usr/share, /run, /etc, with .d drop-ins).
 func Load() (*Config, error) {
 	kf, err := readConfig(projectName, usrSubdir, configName, configSuffix)
 	if errors.Is(err, ErrNoConfigFile) {
