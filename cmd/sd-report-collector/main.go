@@ -15,20 +15,10 @@ import (
 	"time"
 
 	"sd-report-collector/internal/config"
+	"sd-report-collector/internal/logging"
 	"sd-report-collector/internal/server"
 	"sd-report-collector/internal/version"
 )
-
-// replaceLevelAttr renders config.LevelCritical as "CRITICAL" instead of
-// slog's default "ERROR+4", so quarantined-report log lines stand out.
-func replaceLevelAttr(groups []string, a slog.Attr) slog.Attr {
-	if a.Key == slog.LevelKey {
-		if lvl, ok := a.Value.Any().(slog.Level); ok && lvl == config.LevelCritical {
-			a.Value = slog.StringValue("CRITICAL")
-		}
-	}
-	return a
-}
 
 func main() {
 	dumpConfig := flag.Bool("dump-config", false, "print the merged configuration for the server and every bundled plugin (Dashboard, MQTT, InfluxDB), then exit")
@@ -59,10 +49,7 @@ func main() {
 		slog.Error("Invalid LogLevel", "value", cfg.LogLevel, "error", err)
 		os.Exit(1)
 	}
-	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{
-		Level:       level,
-		ReplaceAttr: replaceLevelAttr,
-	})))
+	logging.Setup(level)
 
 	srv, err := server.New(cfg)
 	if err != nil {

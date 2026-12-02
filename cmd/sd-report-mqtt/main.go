@@ -12,6 +12,7 @@ import (
 	"os"
 
 	"sd-report-collector/internal/config"
+	"sd-report-collector/internal/logging"
 	"sd-report-collector/internal/mqtt"
 	"sd-report-collector/internal/version"
 )
@@ -39,7 +40,7 @@ func main() {
 		slog.Error("Invalid LogLevel", "value", cfg.LogLevel, "error", err)
 		os.Exit(1)
 	}
-	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level})))
+	logging.Setup(level)
 
 	slog.Debug("sd-report-mqtt", "report", reportPath, "sign_status", signStatus)
 
