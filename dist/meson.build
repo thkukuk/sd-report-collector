@@ -31,6 +31,11 @@ install_data('describe.v263',
   install_mode: 'rw-r--r--',
 )
 
+install_data('favicon.ico',
+  install_dir: pkgdatadir,
+  install_mode: 'rw-r--r--',
+)
+
 install_data('sd-report-collector.service',
   install_dir: unitdir,
   install_mode: 'rw-r--r--',
