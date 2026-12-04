@@ -227,6 +227,17 @@
       <span id="hdr-state"></span>
       <span id="hdr-uptime"></span>
       <span id="hdr-time"></span>
+      <label style="display:flex;align-items:center;gap:6px;">
+        Auto-refresh
+        <select class="host-select" id="autorefresh-select">
+          <option value="0">Off</option>
+          <option value="60">1 min</option>
+          <option value="300" selected>5 min</option>
+          <option value="900">15 min</option>
+          <option value="1800">30 min</option>
+        </select>
+      </label>
+      <span id="autorefresh-countdown" style="color:var(--text-muted);"></span>
     </div>
   </div>
 </div>
@@ -484,6 +495,39 @@ function fillMeter(container, pct, sev, labelName, statText, subText, title) {
   }
   btn.addEventListener('click', () => { i = (i + 1) % order.length; apply(); });
   apply();
+})();
+
+(function autoRefresh() {
+  const STORAGE_KEY = 'sd-report-dashboard.autoRefreshSeconds';
+  const select = document.getElementById('autorefresh-select');
+  const countdown = document.getElementById('autorefresh-countdown');
+  const stored = localStorage.getItem(STORAGE_KEY);
+  if (stored != null && [...select.options].some(o => o.value === stored)) select.value = stored;
+
+  let remaining = 0;
+  let timer = null;
+
+  function tick() {
+    remaining--;
+    if (remaining <= 0) { window.location.reload(); return; }
+    countdown.textContent = `reloading in ${fmtDurationSeconds(remaining)}`;
+  }
+
+  function start() {
+    if (timer) clearInterval(timer);
+    const seconds = parseInt(select.value, 10);
+    if (!seconds) { countdown.textContent = ''; return; }
+    remaining = seconds;
+    countdown.textContent = `reloading in ${fmtDurationSeconds(remaining)}`;
+    timer = setInterval(tick, 1000);
+  }
+
+  select.addEventListener('change', () => {
+    localStorage.setItem(STORAGE_KEY, select.value);
+    start();
+  });
+
+  start();
 })();
 
 (function hostSwitcher() {
