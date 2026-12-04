@@ -19,6 +19,14 @@ pkgdatadir = get_option('datadir') / meson.project_name()
 
 go_env = environment()
 go_env.set('GOFLAGS', '')
+# github.com/openSUSE/libeconf tags releases as bare vX.Y.Z at the repo
+# root, even though the Go module lives in the go/econf subdirectory. 'go
+# get -u' also probes the bare repo root as a candidate module path, which
+# proxy.golang.org 404s, falls through to a direct git fetch, and then
+# fails to verify against sum.golang.org (which never cached that bogus
+# whole-repo-as-module result). Skip sumdb verification for this module so
+# 'meson compile update' doesn't abort on that probe.
+go_env.set('GONOSUMDB', 'github.com/openSUSE/libeconf*')
 # Builds run with build_always_stale, so 'meson install' re-invokes 'go
 # build' even when already compiled. Under 'sudo meson install', ninja runs
 # with privileges dropped to the invoking user but $HOME still set to
@@ -59,9 +67,9 @@ test('go test', go,
   env: go_env,
 )
 
-run_target('fmt', command: [go, '-C', source_root, 'fmt', './...'])
-run_target('tidy', command: [go, '-C', source_root, 'mod', 'tidy'])
-run_target('update', command: [go, '-C', source_root, 'get', '-v', '-u', './...'])
+run_target('fmt', command: [go, '-C', source_root, 'fmt', './...'], env: go_env)
+run_target('tidy', command: [go, '-C', source_root, 'mod', 'tidy'], env: go_env)
+run_target('update', command: [go, '-C', source_root, 'get', '-v', '-u', './...'], env: go_env)
 
 subdir('dist')
 subdir('man')
