@@ -14,7 +14,7 @@ Go package, with no cgo or C library dependency.
 meson setup build
 meson compile -C build
 meson test -C build
-sudo meson install -C build
+run0 meson install -C build
 ```
 
 `sd-report-certs`, `sd-report-collector`, and `sd-report-mqtt-client` come
@@ -23,68 +23,25 @@ completions directory if it's present at build time (otherwise falling back
 to `/usr/share/bash-completion/completions`), where bash-completion picks
 them up automatically in new shells.
 
-## Quickstart for localhost only
-
-Setting up sd-report-collector with the collector host and the client on a
-single machine.
+## Quickstart
 
 ### Collector Host
 
 Generate the CA, the server certificate, and a client certificate under
-/etc/sd-report-collector and start the service. The client certificate is named
-after the machine's hostname, which is what `sd-report-collector-node.service`
-looks for:
+/etc/sd-report-collector and start the service.
 
 ```sh
-sudo sd-report-certs init
-sudo sd-report-certs client "$(hostname)"
+run0 sd-report-certs init
+run0 sd-report-certs client <client-name>
 
-sudo systemctl start sd-report-collector.service
-```
-
-### Client
-
-systemd-report has to be installed (package systemd-experimental)
-
-Call `systemd-report` manually:
-
-```sh
-sudo /usr/lib/systemd/systemd-report upload --url=https://localhost:8443/report --cert=/etc/sd-report-collector/clients/$(hostname).pem --key=/etc/sd-report-collector/clients/$(hostname).key --trust=/etc/sd-report-collector/ca.pem
-```
-
-Or use the provided timer and service to run `systemd-report` regularly. Their
-defaults already point at `localhost`, so nothing needs to be configured:
-
-```sh
-sudo systemctl enable --now sd-report-collector-node.timer
-```
-
-You can check the upload in the collector's journal:
-
-```sh
-sudo journalctl -u sd-report-collector.service -f
-```
-
-## Quickstart Collector Host/Clients on different Machines
-
-### Collector Host
-
-Generate the CA, the server certificate, and a client certificate under
-/etc/sd-report-collector and start the service. The clients connect to the
-collector host by IP address here, so that address has to be added to the
-server certificate with `--san` (see "Certificate management"):
-
-```sh
-sudo sd-report-certs init --san=<collector-host-ip-address>
-sudo sd-report-certs client <client-name>
-
-sudo systemctl start sd-report-collector.service
+run0 systemctl start sd-report-collector.service
 ```
 
 `<client-name>` is the client's hostname (as printed by `hostname` on the
 client) or its IP address. Run `init` only once: with `--force` it creates a
 new CA and invalidates every client certificate issued so far. A further
 client only needs another `sd-report-certs client <client-name>`.
+If the client is running on the same machine, `localhost` can be used.
 
 ### Client
 
@@ -97,27 +54,27 @@ the private keys are only readable by root:
 ```sh
 scp root@<collector-host>:/etc/sd-report-collector/clients/<client-name>.{pem,key} /tmp/
 scp root@<collector-host>:/etc/sd-report-collector/ca.pem /tmp/
-sudo mkdir -p /etc/sd-report-collector/clients
-sudo install -m 0600 -o root -g root /tmp/<client-name>.key /etc/sd-report-collector/clients/
-sudo install -m 0644 -o root -g root /tmp/<client-name>.pem /etc/sd-report-collector/clients/
-sudo install -m 0644 -o root -g root /tmp/ca.pem /etc/sd-report-collector/
+run0 mkdir -p /etc/sd-report-collector/clients
+run0 install -m 0600 -o root -g root /tmp/<client-name>.key /etc/sd-report-collector/clients/
+run0 install -m 0644 -o root -g root /tmp/<client-name>.pem /etc/sd-report-collector/clients/
+run0 install -m 0644 -o root -g root /tmp/ca.pem /etc/sd-report-collector/
 rm /tmp/<client-name>.{pem,key} /tmp/ca.pem
 ```
 
 Call `systemd-report` manually:
 
 ```sh
-sudo /usr/lib/systemd/systemd-report upload --url=https://<collector-host-ip-address>:8443/report --cert=/etc/sd-report-collector/clients/<client-name>.pem --key=/etc/sd-report-collector/clients/<client-name>.key --trust=/etc/sd-report-collector/ca.pem
+run /usr/lib/systemd/systemd-report upload --url=https://<collector-host>:8443/report --cert=/etc/sd-report-collector/clients/<client-name>.pem --key=/etc/sd-report-collector/clients/<client-name>.key --trust=/etc/sd-report-collector/ca.pem
 ```
 
 Or use the provided timer and service to run `systemd-report` regularly. Tell
 the timer where the collector host is:
 
 ```sh
-sudo tee /etc/default/sd-report-collector >/dev/null <<'EOF'
+run0 tee /etc/default/sd-report-collector >/dev/null <<'EOF'
 REPORT_SERVER=<collector-host-ip-address>
 EOF
-sudo systemctl enable --now sd-report-collector-node.timer
+run0 systemctl enable --now sd-report-collector-node.timer
 ```
 
 The timer looks for `/etc/sd-report-collector/clients/<hostname>.pem` and
@@ -314,14 +271,14 @@ override instead of editing the shipped unit file:
    `status=226/NAMESPACE`:
 
    ```
-   sudo mkdir -p /srv/www/html/dashboards
+   run0 mkdir -p /srv/www/html/dashboards
    ```
 
 2. Allow the service to write there:
 
    ```
-   sudo mkdir -p /etc/systemd/system/sd-report-collector.service.d
-   sudo tee /etc/systemd/system/sd-report-collector.service.d/override.conf >/dev/null <<'EOF'
+   run0 mkdir -p /etc/systemd/system/sd-report-collector.service.d
+   run0 tee /etc/systemd/system/sd-report-collector.service.d/override.conf >/dev/null <<'EOF'
    [Service]
    ReadWritePaths=/srv/www/html/dashboards
    EOF
@@ -330,16 +287,16 @@ override instead of editing the shipped unit file:
 3. Reload and restart:
 
    ```
-   sudo systemctl daemon-reload
-   sudo systemctl reset-failed sd-report-collector.service   # clears a prior start-limit-hit state
-   sudo systemctl restart sd-report-collector.service
-   sudo systemctl status sd-report-collector.service         # should show active (running)
+   run0 systemctl daemon-reload
+   run0 systemctl reset-failed sd-report-collector.service   # clears a prior start-limit-hit state
+   run0 systemctl restart sd-report-collector.service
+   run0 systemctl status sd-report-collector.service         # should show active (running)
    ```
 
 4. Trigger an upload from a client and check the collector's journal:
 
    ```
-   sudo journalctl -u sd-report-collector.service -f
+   run0 journalctl -u sd-report-collector.service -f
    ```
 
    A successful run shows "Report saved" without a following "Plugin failed"
