@@ -254,6 +254,9 @@
   <h2 class="section-title">Disks</h2>
   <div class="cards-grid" id="disk-cards"></div>
 
+  <h2 class="section-title">Snapper</h2>
+  <div class="cards-grid" id="snapper-cards"></div>
+
   <h2 class="section-title">Units</h2>
   <div class="cards-grid" id="units-summary-cards"></div>
 
@@ -1051,6 +1054,62 @@ function kv(container, label, val, title) {
         const sub = `${m.fields && m.fields.fileSystemType || ''} ${m.object}`.trim();
         fillMeter(c, pct, sev, m.object, `${fmtBytes(usedBytes)} / ${fmtBytes(size)}`, sub, desc('io.systemd.DiskSpace.SizeBytes'));
       });
+    }
+
+    grid.appendChild(c);
+  });
+})();
+
+/* ---------- snapper ---------- */
+(function renderSnapperCards() {
+  const grid = document.getElementById('snapper-cards');
+
+  const configs = [...new Set([
+    ...byName('org.openSUSE.Metrics.Snapper.SnapshotCount').map(m => m.object),
+    ...byName('org.openSUSE.Metrics.Snapper.Snapshot').map(m => m.object),
+  ])].filter(Boolean).sort();
+  if (!configs.length) return;
+
+  function snapshotCount(config) {
+    const m = METRICS.find(x => x.name === 'org.openSUSE.Metrics.Snapper.SnapshotCount' && x.object === config);
+    return m ? m.value : undefined;
+  }
+
+  configs.forEach(config => {
+    const snapshots = byName('org.openSUSE.Metrics.Snapper.Snapshot')
+      .filter(m => m.object === config)
+      .slice()
+      .sort((a, b) => b.value - a.value);
+
+    const c = el('div', { class: 'card' });
+    c.appendChild(el('h3', { text: config }));
+    kv(c, 'Snapshots', snapshotCount(config), desc('org.openSUSE.Metrics.Snapper.SnapshotCount'));
+
+    if (snapshots.length) {
+      const wrap = el('div', { class: 'scroll-list' });
+      const table = el('table');
+      table.innerHTML = `<thead><tr>
+          <th class="num">#</th><th>Description</th><th>Date</th><th>Type</th><th>User</th><th>Cleanup</th><th class="num">Used space</th><th>Flags</th>
+        </tr></thead>
+        <tbody>${snapshots.map(s => {
+          const f = s.fields || {};
+          const flags = [];
+          if (f.active) flags.push('<span class="badge" style="background:var(--good)">active</span>');
+          if (f.default) flags.push('<span class="badge" style="background:var(--series-1)">default</span>');
+          return `<tr>
+            <td class="num mono">${s.value}</td>
+            <td>${escapeHtml(f.description || '—')}</td>
+            <td class="mono">${escapeHtml(f.date || '—')}</td>
+            <td>${escapeHtml(f.type || '—')}</td>
+            <td>${escapeHtml(f.user || '—')}</td>
+            <td>${escapeHtml(f.cleanup || '—')}</td>
+            <td class="num">${f.used_space != null ? fmtBytes(f.used_space) : '—'}</td>
+            <td>${flags.join(' ') || '—'}</td>
+          </tr>`;
+        }).join('')}</tbody>`;
+      wrap.appendChild(table);
+      c.appendChild(wrap);
+      c.appendChild(el('div', { class: 'meter-sub', text: `${snapshots.length} snapshot${snapshots.length === 1 ? '' : 's'}` }));
     }
 
     grid.appendChild(c);
