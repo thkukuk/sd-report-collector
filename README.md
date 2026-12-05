@@ -1,3 +1,6 @@
+
+![picture](sd-report-collector_240px.png)
+
 # sd-report-collector
 
 Server counterpart to `systemd-report upload`
