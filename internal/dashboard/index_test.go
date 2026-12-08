@@ -35,7 +35,7 @@ func TestGenerateWritesIndexForEachHost(t *testing.T) {
 	}
 	content := string(html)
 
-	for _, want := range []string{`"hostname":"alpha"`, `"hostname":"beta"`, `"systemState":"degraded"`, `"signStatus":"trusted"`} {
+	for _, want := range []string{`"hostname":"alpha"`, `"hostname":"beta"`, `"systemState":"running"`, `"signStatus":"trusted"`} {
 		if !strings.Contains(content, want) {
 			t.Errorf("expected %q embedded in index.html", want)
 		}

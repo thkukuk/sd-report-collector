@@ -207,6 +207,21 @@ io.systemd.PowerSource.BatteryCycleCount                         counter Per bat
 io.systemd.PowerSource.BatteryHealthPercent                      gauge   Per battery metric: full charge capacity relative to the design capacity, in percent
 io.systemd.PowerSource.BatteryPowerWatts                         gauge   Per battery metric: current charge or discharge rate in Watts
 io.systemd.PowerSource.BatteryStatus                             string  Per battery metric: charging status as reported by the kernel (Charging, Discharging, Not charging, Full, Unknown)
+org.openSUSE.Metrics.Btrfs.Allocation.Ratio                      gauge   Per filesystem, block group type and layout mode metric: data allocation ratio
+org.openSUSE.Metrics.Btrfs.Allocation.ReservedBytes              gauge   Per filesystem and block group type metric: space reserved for that data type, in bytes
+org.openSUSE.Metrics.Btrfs.Allocation.SizeBytes                  gauge   Per filesystem, block group type and layout mode metric: allocated space, in bytes
+org.openSUSE.Metrics.Btrfs.Allocation.UsedBytes                  gauge   Per filesystem, block group type and layout mode metric: used space, in bytes
+org.openSUSE.Metrics.Btrfs.Device.ErrorsTotal                    counter Per device metric: number of errors reported for a device, keyed by the device name, with uuid, (if known) btrfs_dev_uuid and type (write, read, flush, corruption or generation) fields. Only reported if device statistics are available via ioctl.
+org.openSUSE.Metrics.Btrfs.Device.SizeBytes                      gauge   Per device metric: size of a device that is part of the filesystem, in bytes, keyed by the device name, with uuid and (if known) btrfs_dev_uuid fields
+org.openSUSE.Metrics.Btrfs.Device.UnusedBytes                    gauge   Per device metric: unused space on a device that is part of the filesystem, in bytes, keyed by the device name, with uuid and (if known) btrfs_dev_uuid fields. Only reported if device statistics are available via ioctl.
+org.openSUSE.Metrics.Btrfs.Filesystem.CommitSecondsTotal         counter Per filesystem metric: sum of the duration of all transaction commits, in seconds
+org.openSUSE.Metrics.Btrfs.Filesystem.CommitsTotal               counter Per filesystem metric: total number of transaction commits
+org.openSUSE.Metrics.Btrfs.Filesystem.Count                      gauge   Number of Btrfs filesystems
+org.openSUSE.Metrics.Btrfs.Filesystem.GlobalReserveSize          gauge   Per filesystem metric: size of the global block reserve, in bytes
+org.openSUSE.Metrics.Btrfs.Filesystem.Label                      string  Per filesystem metric: Btrfs filesystem label, keyed by the filesystem UUID
+org.openSUSE.Metrics.Btrfs.Filesystem.LastCommitSeconds          gauge   Per filesystem metric: duration of the most recent transaction commit, in seconds
+org.openSUSE.Metrics.Btrfs.Filesystem.MaxCommitSeconds           gauge   Per filesystem metric: duration of the slowest transaction commit, in seconds
+org.openSUSE.Metrics.Btrfs.Quota                                 string  Per filesystem metric: whether qgroup based quotas are enabled, keyed by the filesystem UUID. If enabled, mode, inconsistent, override_limits, drop_subtree_threshold, total_count and level_0_count fields report the qgroup accounting mode, whether a rescan is needed, whether quota limits are overridden, the subtree drop threshold, and the total and level 0 qgroup counts.
 org.openSUSE.Metrics.Network.Address                             string  Per interface metric: configured IP address in CIDR notation
 org.openSUSE.Metrics.Network.DeviceState                         string  Per interface metric: state of network device
 org.openSUSE.Metrics.Network.ManagedInterfaces                   gauge   Number of network interfaces managed by systemd-networkd
@@ -222,6 +237,9 @@ org.openSUSE.Metrics.SELinux.PolicyMLS                           string  SELinux
 org.openSUSE.Metrics.SELinux.PolicyRPMVersion                    string  Version of selinux-policy RPM
 org.openSUSE.Metrics.SELinux.RootDir                             string  SELinux root directory
 org.openSUSE.Metrics.SELinux.Status                              string  SELinux Status (enabled/disabled)
+org.openSUSE.Metrics.Snapper.ConfigCount                         gauge   Number of configured snapper configs
+org.openSUSE.Metrics.Snapper.Snapshot                            gauge   Per snapshot metric, keyed by the snapper config name, with the snapshot number as value and description, type, date, user, cleanup, default, active, pre_number and used_space fields
+org.openSUSE.Metrics.Snapper.SnapshotCount                       gauge   Per snapper config metric: number of snapshots
 org.openSUSE.Metrics.UPower.Battery.ChargeCycles                 gauge   Number of charge cycles of the battery
 org.openSUSE.Metrics.UPower.Battery.ChargePercentage             gauge   Battery Charge Level in Percent
 org.openSUSE.Metrics.UPower.Battery.Count                        gauge   Number of batteries
@@ -243,4 +261,4 @@ org.openSUSE.rebootmgr.RebootStatus                              string  Whether
 org.openSUSE.rebootmgr.RebootStrategy                            string  Currently configured reboot strategy
 org.openSUSE.rebootmgr.Version                                   string  Version of rebootmgr
 
-243 metrics listed.
+261 metrics listed.

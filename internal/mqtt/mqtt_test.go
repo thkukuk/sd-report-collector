@@ -65,29 +65,29 @@ func TestBuildPayloadFromFixtureReport(t *testing.T) {
 	if payload.SignStatus != "trusted" {
 		t.Errorf("payload.SignStatus = %q, want %q", payload.SignStatus, "trusted")
 	}
-	if payload.SystemState != "degraded" {
-		t.Errorf("payload.SystemState = %q, want %q", payload.SystemState, "degraded")
+	if payload.SystemState != "running" {
+		t.Errorf("payload.SystemState = %q, want %q", payload.SystemState, "running")
 	}
-	if payload.Metrics != 4787 {
-		t.Errorf("payload.Metrics = %d, want 4787", payload.Metrics)
+	if payload.Metrics != 5383 {
+		t.Errorf("payload.Metrics = %d, want 5383", payload.Metrics)
 	}
 	if payload.Distribution != "openSUSE MicroOS" {
 		t.Errorf("payload.Distribution = %q, want %q", payload.Distribution, "openSUSE MicroOS")
 	}
-	if payload.DistroVersion != "20261121" {
-		t.Errorf("payload.DistroVersion = %q, want %q", payload.DistroVersion, "20261121")
+	if payload.DistroVersion != "20261206" {
+		t.Errorf("payload.DistroVersion = %q, want %q", payload.DistroVersion, "20261206")
 	}
-	if payload.ReportTime != "2026-11-24T17:23:20Z" {
-		t.Errorf("payload.ReportTime = %q, want %q", payload.ReportTime, "2026-11-24T17:23:20Z")
+	if payload.ReportTime != "2026-12-08T14:52:38Z" {
+		t.Errorf("payload.ReportTime = %q, want %q", payload.ReportTime, "2026-12-08T14:52:38Z")
 	}
-	// FinishTimestamp.Realtime is 1795539718666747us, the report's own
-	// timestamp (2026-11-24T17:23:20Z) is 1795540... confirming uptime
+	// FinishTimestamp.Realtime is 1796741494904119us, the report's own
+	// timestamp (2026-12-08T14:52:38Z) is 1796741558... confirming uptime
 	// comes out positive and roughly matches the gap between them.
 	if payload.UptimeSeconds <= 0 {
 		t.Errorf("payload.UptimeSeconds = %v, want > 0", payload.UptimeSeconds)
 	}
-	if payload.LoadAverage1 != 0.0458984375 {
-		t.Errorf("payload.LoadAverage1 = %v, want %v", payload.LoadAverage1, 0.0458984375)
+	if payload.LoadAverage1 != 0.13818359375 {
+		t.Errorf("payload.LoadAverage1 = %v, want %v", payload.LoadAverage1, 0.13818359375)
 	}
 }
 
