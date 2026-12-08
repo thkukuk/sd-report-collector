@@ -782,6 +782,53 @@ function kv(container, label, val, title) {
     });
   }
 
+  // Power source (AC / battery, from io.systemd.PowerSource)
+  {
+    function psValue(name, object) {
+      const m = METRICS.find(x => x.name === name && x.object === object);
+      return m ? m.value : undefined;
+    }
+    const acPower = value1('io.systemd.PowerSource.ACPower');
+    if (acPower != null) {
+      const c = el('div', { class: 'card' });
+      c.appendChild(el('h3', { text: 'Power source' }));
+      const row = el('div', { class: 'kv' });
+      row.title = desc('io.systemd.PowerSource.ACPower');
+      row.appendChild(el('span', { class: 'k', text: 'Source' }));
+      const vSpan = el('span', { class: 'v' });
+      vSpan.innerHTML = `<span class="badge" style="background:${severityColor(acPower ? 'good' : 'warning')}">${acPower ? 'AC power' : 'battery'}</span>`;
+      row.appendChild(vSpan);
+      c.appendChild(row);
+      grid.appendChild(c);
+    }
+
+    const psBatteries = [...new Set(
+      METRICS.filter(m => m.name.startsWith('io.systemd.PowerSource.Battery') && m.object).map(m => m.object)
+    )].sort();
+    psBatteries.forEach(batt => {
+      const c = el('div', { class: 'card' });
+      c.appendChild(el('h3', { text: `Power source: ${batt}` }));
+
+      const status = psValue('io.systemd.PowerSource.BatteryStatus', batt);
+      const capacity = psValue('io.systemd.PowerSource.BatteryCapacityPercent', batt);
+      if (capacity != null) {
+        const sev = capacity < 15 ? 'critical' : capacity < 30 ? 'warning' : 'good';
+        fillMeter(c, capacity, sev, 'Charge', capacity.toFixed(0) + ' %', status || null,
+          desc('io.systemd.PowerSource.BatteryCapacityPercent'));
+      } else {
+        kv(c, 'Status', status, desc('io.systemd.PowerSource.BatteryStatus'));
+      }
+
+      const power = psValue('io.systemd.PowerSource.BatteryPowerWatts', batt);
+      kv(c, 'Power', power != null ? power.toFixed(2) + ' W' : null, desc('io.systemd.PowerSource.BatteryPowerWatts'));
+      kv(c, 'Cycle count', psValue('io.systemd.PowerSource.BatteryCycleCount', batt), desc('io.systemd.PowerSource.BatteryCycleCount'));
+      const health = psValue('io.systemd.PowerSource.BatteryHealthPercent', batt);
+      kv(c, 'Battery health', health != null ? health.toFixed(2) + ' % of design capacity' : null, desc('io.systemd.PowerSource.BatteryHealthPercent'));
+
+      grid.appendChild(c);
+    });
+  }
+
   // Pressure (PSI)
   {
     const combos = [];
@@ -835,6 +882,33 @@ function kv(container, label, val, title) {
       });
       grid.appendChild(c);
     }
+  }
+
+  // Network interface state (networkd only; no equivalent NetworkManager metric)
+  {
+    const stateFields = [
+      ['Administrative state', 'io.systemd.Network.AdministrativeState'],
+      ['Operational state', 'io.systemd.Network.OperationalState'],
+      ['Carrier state', 'io.systemd.Network.CarrierState'],
+      ['Address state', 'io.systemd.Network.AddressState'],
+      ['IPv4 address state', 'io.systemd.Network.IPv4AddressState'],
+      ['IPv6 address state', 'io.systemd.Network.IPv6AddressState'],
+      ['Required for online', 'io.systemd.Network.RequiredForOnline'],
+    ];
+    const ifaces = [...new Set(stateFields.flatMap(([, name]) => byName(name).map(m => m.object)))]
+      .filter(Boolean).sort();
+    ifaces.forEach(iface => {
+      function stateValue(name) {
+        const m = METRICS.find(x => x.name === name && x.object === iface);
+        return m ? m.value : undefined;
+      }
+      const c = el('div', { class: 'card' });
+      c.appendChild(el('h3', { text: `Network state: ${iface}` }));
+      for (const [label, name] of stateFields) {
+        kv(c, label, stateValue(name), desc(name));
+      }
+      grid.appendChild(c);
+    });
   }
 
   // Network statistics, per interface (excluding loopback)
@@ -926,6 +1000,31 @@ function kv(container, label, val, title) {
       wrap.appendChild(table);
       c.appendChild(wrap);
       c.appendChild(el('div', { class: 'meter-sub', text: `${booleans.length} booleans` }));
+      grid.appendChild(c);
+    }
+  }
+
+  // Login sessions
+  {
+    const classes = [...new Set([
+      ...byName('io.systemd.Login.CurrentSessions').filter(m => m.value > 0).map(m => m.fields && m.fields.class),
+      ...byName('io.systemd.Login.SessionsStarted').filter(m => m.value > 0).map(m => m.fields && m.fields.class),
+    ])].filter(Boolean).sort();
+    if (classes.length) {
+      const c = el('div', { class: 'card' });
+      c.appendChild(el('h3', { text: 'Login sessions' }));
+      for (const cls of classes) {
+        const cur = pick('io.systemd.Login.CurrentSessions', { class: cls });
+        const started = pick('io.systemd.Login.SessionsStarted', { class: cls });
+        kv(c, cls, [cur != null ? `${cur} current` : null, started != null ? `${started} started` : null].filter(Boolean).join(' / '),
+          desc('io.systemd.Login.CurrentSessions'));
+      }
+      const suspendOk = pick('io.systemd.Login.SuspendCounter', { result: 'success' });
+      const suspendFail = pick('io.systemd.Login.SuspendCounter', { result: 'fail' });
+      if (suspendOk != null || suspendFail != null) {
+        kv(c, 'Suspend cycles', [suspendOk != null ? `${suspendOk} ok` : null, suspendFail ? `${suspendFail} failed` : null].filter(Boolean).join(' / '),
+          desc('io.systemd.Login.SuspendCounter'));
+      }
       grid.appendChild(c);
     }
   }

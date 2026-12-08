@@ -470,7 +470,7 @@
       },
       "gridPos": {
         "h": 3,
-        "w": 12,
+        "w": 8,
         "x": 0,
         "y": 4
       },
@@ -526,8 +526,8 @@
       },
       "gridPos": {
         "h": 3,
-        "w": 12,
-        "x": 12,
+        "w": 8,
+        "x": 8,
         "y": 4
       },
       "id": 28,
@@ -1185,7 +1185,7 @@
             "type": "influxdb",
             "uid": "${DS_INFLUXDB}"
           },
-          "query": "from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.Basic.CPUUsage\" and r._field == \"value\" and r.host == \"${host}\")\n  |> derivative(unit: 1s, nonNegative: true)",
+          "query": "from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._field == \"value\" and r.host == \"${host}\" and (r._measurement == \"io.systemd.Basic.CPUUsage\" or r._measurement == \"io.systemd.Basic.CPUWait\"))\n  |> derivative(unit: 1s, nonNegative: true)\n  |> map(fn: (r) => ({ r with _field: r.type }))\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])",
           "refId": "A"
         }
       ],
@@ -1838,7 +1838,7 @@
             "type": "influxdb",
             "uid": "${DS_INFLUXDB}"
           },
-          "query": "collisions = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.NetworkStatistics.Collisions\" and r._field == \"value\" and r.host == \"${host}\" and r.object != \"lo\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"collisions\")\n\nqueue_length = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.NetworkStatistics.TransmitQueueLength\" and r._field == \"value\" and r.host == \"${host}\" and r.object != \"lo\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"queue_length\")\n\ncarrier_changes = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.NetworkStatistics.CarrierChanges\" and r._field == \"value\" and r.host == \"${host}\" and r.object != \"lo\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"carrier_changes\")\n\nmtu = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.NetworkStatistics.MTU\" and r._field == \"value\" and r.host == \"${host}\" and r.object != \"lo\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"mtu\")\n\nunion(tables: [collisions, queue_length, carrier_changes, mtu])\n  |> pivot(rowKey: [\"object\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> rename(columns: {object: \"interface\"})\n  |> sort(columns: [\"interface\"])",
+          "query": "speed = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.NetworkStatistics.SpeedBitsPerSecond\" and r._field == \"value\" and r.host == \"${host}\" and r.object != \"lo\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"speed_bps\")\n\ncollisions = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.NetworkStatistics.Collisions\" and r._field == \"value\" and r.host == \"${host}\" and r.object != \"lo\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"collisions\")\n\nqueue_length = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.NetworkStatistics.TransmitQueueLength\" and r._field == \"value\" and r.host == \"${host}\" and r.object != \"lo\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"queue_length\")\n\ncarrier_changes = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.NetworkStatistics.CarrierChanges\" and r._field == \"value\" and r.host == \"${host}\" and r.object != \"lo\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"carrier_changes\")\n\nmtu = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.NetworkStatistics.MTU\" and r._field == \"value\" and r.host == \"${host}\" and r.object != \"lo\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"mtu\")\n\nunion(tables: [collisions, queue_length, carrier_changes, mtu, speed])\n  |> pivot(rowKey: [\"object\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> rename(columns: {object: \"interface\"})\n  |> sort(columns: [\"interface\"])",
           "refId": "A"
         }
       ],
@@ -2413,7 +2413,7 @@
             "type": "influxdb",
             "uid": "${DS_INFLUXDB}"
           },
-          "query": "import \"math\"\n\nvendor = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.UPower.Battery.Vendor\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"vendor\")\n\nmodel = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.UPower.Battery.Model\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"model\")\n\nstate = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.UPower.Battery.Status\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"state\")\n\ncharge = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.UPower.Battery.ChargePercentage\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) + \" %\" }))\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"charge\")\n\nhealth = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.UPower.Battery.HealthPercent\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> map(fn: (r) => ({ r with _value: display(v: math.round(x: r._value * 100.0) / 100.0) + \" %\" }))\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"health\")\n\nunion(tables: [vendor, model, state, charge, health])\n  |> pivot(rowKey: [\"object\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> rename(columns: {object: \"battery\"})\n  |> sort(columns: [\"battery\"])",
+          "query": "import \"math\"\n\nenergy = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.UPower.Battery.Energy\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) + \" Wh\" }))\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"energy\")\n\nenergy_full = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.UPower.Battery.EnergyFull\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) + \" Wh\" }))\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"energy_full\")\n\nenergy_design = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.UPower.Battery.EnergyDesign\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) + \" Wh\" }))\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"energy_design\")\n\nvendor = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.UPower.Battery.Vendor\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"vendor\")\n\nmodel = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.UPower.Battery.Model\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"model\")\n\nstate = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.UPower.Battery.Status\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"state\")\n\ncharge = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.UPower.Battery.ChargePercentage\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) + \" %\" }))\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"charge\")\n\nhealth = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.UPower.Battery.HealthPercent\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> map(fn: (r) => ({ r with _value: display(v: math.round(x: r._value * 100.0) / 100.0) + \" %\" }))\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"health\")\n\nunion(tables: [vendor, model, state, charge, health, energy, energy_full, energy_design])\n  |> pivot(rowKey: [\"object\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> rename(columns: {object: \"battery\"})\n  |> sort(columns: [\"battery\"])",
           "refId": "A"
         }
       ],
@@ -2455,12 +2455,1108 @@
             "type": "influxdb",
             "uid": "${DS_INFLUXDB}"
           },
-          "query": "cpu = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.CGroup.PressureAvg10\" and r._field == \"value\" and r.host == \"${host}\" and r.resource == \"cpu\" and r.type == \"some\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> rename(columns: {_value: \"cpu_pct\"})\n\nmemory = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.CGroup.PressureAvg10\" and r._field == \"value\" and r.host == \"${host}\" and r.resource == \"memory\" and r.type == \"some\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> rename(columns: {_value: \"memory_pct\"})\n\nio = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.CGroup.PressureAvg10\" and r._field == \"value\" and r.host == \"${host}\" and r.resource == \"io\" and r.type == \"some\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> rename(columns: {_value: \"io_pct\"})\n\ncpu_memory = join(tables: {cpu: cpu, memory: memory}, on: [\"object\"])\n\njoin(tables: {cpu_memory: cpu_memory, io: io}, on: [\"object\"])\n  |> map(fn: (r) => ({ r with max_pct: if r.cpu_pct > r.memory_pct then (if r.cpu_pct > r.io_pct then r.cpu_pct else r.io_pct) else (if r.memory_pct > r.io_pct then r.memory_pct else r.io_pct) }))\n  |> sort(columns: [\"max_pct\"], desc: true)\n  |> limit(n: 15)\n  |> rename(columns: {object: \"unit\"})\n  |> keep(columns: [\"unit\", \"cpu_pct\", \"memory_pct\", \"io_pct\"])",
+          "query": "cpu_pct = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.CGroup.PressureAvg10\" and r._field == \"value\" and r.host == \"${host}\" and r.resource == \"cpu\" and r.type == \"some\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"cpu_pct\")\n\nmemory_pct = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.CGroup.PressureAvg10\" and r._field == \"value\" and r.host == \"${host}\" and r.resource == \"memory\" and r.type == \"some\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"memory_pct\")\n\nio_pct = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.CGroup.PressureAvg10\" and r._field == \"value\" and r.host == \"${host}\" and r.resource == \"io\" and r.type == \"some\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"io_pct\")\n\ncpu_stall_s = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.CGroup.PressureStallSeconds\" and r._field == \"value\" and r.host == \"${host}\" and r.resource == \"cpu\" and r.type == \"some\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"cpu_stall_s\")\n\nmemory_stall_s = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.CGroup.PressureStallSeconds\" and r._field == \"value\" and r.host == \"${host}\" and r.resource == \"memory\" and r.type == \"some\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"memory_stall_s\")\n\nio_stall_s = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.CGroup.PressureStallSeconds\" and r._field == \"value\" and r.host == \"${host}\" and r.resource == \"io\" and r.type == \"some\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> set(key: \"_field\", value: \"io_stall_s\")\n\nunion(tables: [cpu_pct, memory_pct, io_pct, cpu_stall_s, memory_stall_s, io_stall_s])\n  |> pivot(rowKey: [\"object\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> map(fn: (r) => ({ r with max_pct:\n      if exists r.cpu_pct and exists r.memory_pct and exists r.io_pct then\n        (if r.cpu_pct > r.memory_pct then (if r.cpu_pct > r.io_pct then r.cpu_pct else r.io_pct) else (if r.memory_pct > r.io_pct then r.memory_pct else r.io_pct))\n      else\n        -1.0\n    }))\n  |> filter(fn: (r) => r.max_pct >= 0.0)\n  |> sort(columns: [\"max_pct\"], desc: true)\n  |> limit(n: 15)\n  |> rename(columns: {object: \"unit\"})\n  |> keep(columns: [\"unit\", \"cpu_pct\", \"memory_pct\", \"io_pct\", \"cpu_stall_s\", \"memory_stall_s\", \"io_stall_s\"])",
           "refId": "A"
         }
       ],
       "title": "Top Units by Pressure (some, 10s avg)",
       "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_INFLUXDB}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 8,
+        "x": 16,
+        "y": 4
+      },
+      "id": 520,
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_INFLUXDB}"
+          },
+          "query": "from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.Manager.Version\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> keep(columns: [\"_value\"])",
+          "refId": "A"
+        }
+      ],
+      "title": "systemd Version",
+      "type": "stat",
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "textMode": "auto"
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 131
+      },
+      "id": 600,
+      "panels": [],
+      "title": "Hardware",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_INFLUXDB}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 24,
+        "x": 0,
+        "y": 132
+      },
+      "id": 601,
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_INFLUXDB}"
+          },
+          "query": "from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r.host == \"${host}\" and r._field == \"value\" and (\n      r._measurement == \"io.systemd.Basic.Hostname\" or\n      r._measurement == \"io.systemd.Basic.MachineID\" or\n      r._measurement == \"io.systemd.Basic.BootID\" or\n      r._measurement == \"io.systemd.Basic.Architecture\" or\n      r._measurement == \"io.systemd.Basic.Virtualization\" or\n      r._measurement == \"io.systemd.Basic.ConfidentialVirtualization\" or\n      r._measurement == \"io.systemd.Basic.MachineInfo.PRETTY_HOSTNAME\" or\n      r._measurement == \"io.systemd.Basic.MachineInfo.DEPLOYMENT\" or\n      r._measurement == \"io.systemd.Basic.MachineInfo.LOCATION\" or\n      r._measurement == \"io.systemd.Basic.MachineInfo.TAGS\"\n    ))\n  |> last()\n  |> pivot(rowKey: [\"_start\"], columnKey: [\"_measurement\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({\n      hostname: if exists r[\"io.systemd.Basic.Hostname\"] then r[\"io.systemd.Basic.Hostname\"] else \"\",\n      machine_id: if exists r[\"io.systemd.Basic.MachineID\"] then r[\"io.systemd.Basic.MachineID\"] else \"\",\n      boot_id: if exists r[\"io.systemd.Basic.BootID\"] then r[\"io.systemd.Basic.BootID\"] else \"\",\n      architecture: if exists r[\"io.systemd.Basic.Architecture\"] then r[\"io.systemd.Basic.Architecture\"] else \"\",\n      virtualization: if exists r[\"io.systemd.Basic.Virtualization\"] then r[\"io.systemd.Basic.Virtualization\"] else \"\",\n      confidential_vm: if exists r[\"io.systemd.Basic.ConfidentialVirtualization\"] then r[\"io.systemd.Basic.ConfidentialVirtualization\"] else \"\",\n      pretty_hostname: if exists r[\"io.systemd.Basic.MachineInfo.PRETTY_HOSTNAME\"] then r[\"io.systemd.Basic.MachineInfo.PRETTY_HOSTNAME\"] else \"\",\n      deployment: if exists r[\"io.systemd.Basic.MachineInfo.DEPLOYMENT\"] then r[\"io.systemd.Basic.MachineInfo.DEPLOYMENT\"] else \"\",\n      location: if exists r[\"io.systemd.Basic.MachineInfo.LOCATION\"] then r[\"io.systemd.Basic.MachineInfo.LOCATION\"] else \"\",\n      tags: if exists r[\"io.systemd.Basic.MachineInfo.TAGS\"] then r[\"io.systemd.Basic.MachineInfo.TAGS\"] else \"\"\n    }))\n  |> keep(columns: [\"hostname\", \"machine_id\", \"boot_id\", \"architecture\", \"virtualization\", \"confidential_vm\", \"pretty_hostname\", \"deployment\", \"location\", \"tags\"])",
+          "refId": "A"
+        }
+      ],
+      "title": "System Identity",
+      "type": "table",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_INFLUXDB}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 24,
+        "x": 0,
+        "y": 136
+      },
+      "id": 602,
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_INFLUXDB}"
+          },
+          "query": "from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r.host == \"${host}\" and r._field == \"value\" and (\n      r._measurement == \"io.systemd.Basic.SMBIOS.SystemManufacturer\" or\n      r._measurement == \"io.systemd.Basic.SMBIOS.SystemProductName\" or\n      r._measurement == \"io.systemd.Basic.SMBIOS.SystemVersion\" or\n      r._measurement == \"io.systemd.Basic.SMBIOS.ChassisManufacturer\" or\n      r._measurement == \"io.systemd.Basic.SMBIOS.ChassisType\" or\n      r._measurement == \"io.systemd.Basic.SMBIOS.FirmwareVendor\" or\n      r._measurement == \"io.systemd.Basic.SMBIOS.FirmwareVersion\" or\n      r._measurement == \"io.systemd.Basic.SMBIOS.FirmwareReleaseDate\" or\n      r._measurement == \"io.systemd.Basic.TPM2.Manufacturer\" or\n      r._measurement == \"io.systemd.Basic.TPM2.VendorString\"\n    ))\n  |> last()\n  |> pivot(rowKey: [\"_start\"], columnKey: [\"_measurement\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({\n      manufacturer: if exists r[\"io.systemd.Basic.SMBIOS.SystemManufacturer\"] then r[\"io.systemd.Basic.SMBIOS.SystemManufacturer\"] else \"\",\n      product: if exists r[\"io.systemd.Basic.SMBIOS.SystemProductName\"] then r[\"io.systemd.Basic.SMBIOS.SystemProductName\"] else \"\",\n      version: if exists r[\"io.systemd.Basic.SMBIOS.SystemVersion\"] then r[\"io.systemd.Basic.SMBIOS.SystemVersion\"] else \"\",\n      chassis_manufacturer: if exists r[\"io.systemd.Basic.SMBIOS.ChassisManufacturer\"] then r[\"io.systemd.Basic.SMBIOS.ChassisManufacturer\"] else \"\",\n      chassis_type: if exists r[\"io.systemd.Basic.SMBIOS.ChassisType\"] then r[\"io.systemd.Basic.SMBIOS.ChassisType\"] else \"\",\n      firmware_vendor: if exists r[\"io.systemd.Basic.SMBIOS.FirmwareVendor\"] then r[\"io.systemd.Basic.SMBIOS.FirmwareVendor\"] else \"\",\n      firmware_version: if exists r[\"io.systemd.Basic.SMBIOS.FirmwareVersion\"] then r[\"io.systemd.Basic.SMBIOS.FirmwareVersion\"] else \"\",\n      firmware_date: if exists r[\"io.systemd.Basic.SMBIOS.FirmwareReleaseDate\"] then r[\"io.systemd.Basic.SMBIOS.FirmwareReleaseDate\"] else \"\",\n      tpm2_manufacturer: if exists r[\"io.systemd.Basic.TPM2.Manufacturer\"] then r[\"io.systemd.Basic.TPM2.Manufacturer\"] else \"\",\n      tpm2_vendor: if exists r[\"io.systemd.Basic.TPM2.VendorString\"] then r[\"io.systemd.Basic.TPM2.VendorString\"] else \"\"\n    }))\n  |> keep(columns: [\"manufacturer\", \"product\", \"version\", \"chassis_manufacturer\", \"chassis_type\", \"firmware_vendor\", \"firmware_version\", \"firmware_date\", \"tpm2_manufacturer\", \"tpm2_vendor\"])",
+          "refId": "A"
+        }
+      ],
+      "title": "Hardware Info",
+      "type": "table",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 140
+      },
+      "id": 605,
+      "panels": [],
+      "title": "Boot Timeline",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_INFLUXDB}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 141
+      },
+      "id": 606,
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_INFLUXDB}"
+          },
+          "query": "import \"date\"\nimport \"strings\"\n\nts = (v) => strings.split(v: string(v: date.truncate(t: time(v: int(v: v) * 1000), unit: 1s)), t: \".\")[0] + \"Z\"\n\nfrom(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r.host == \"${host}\" and r._field == \"value\" and (\n      r._measurement == \"io.systemd.Manager.FirmwareTimestamp.Realtime\" or\n      r._measurement == \"io.systemd.Manager.LoaderTimestamp.Realtime\" or\n      r._measurement == \"io.systemd.Manager.KernelTimestamp.Realtime\" or\n      r._measurement == \"io.systemd.Manager.InitRDTimestamp.Realtime\" or\n      r._measurement == \"io.systemd.Manager.InitRDGeneratorsFinishTimestamp.Realtime\" or\n      r._measurement == \"io.systemd.Manager.InitRDUnitsLoadFinishTimestamp.Realtime\" or\n      r._measurement == \"io.systemd.Manager.SecurityFinishTimestamp.Realtime\" or\n      r._measurement == \"io.systemd.Manager.GeneratorsFinishTimestamp.Realtime\" or\n      r._measurement == \"io.systemd.Manager.UnitsLoadFinishTimestamp.Realtime\" or\n      r._measurement == \"io.systemd.Manager.UserspaceTimestamp.Realtime\" or\n      r._measurement == \"io.systemd.Manager.FinishTimestamp.Realtime\"\n    ))\n  |> last()\n  |> pivot(rowKey: [\"_start\"], columnKey: [\"_measurement\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({\n      firmware: if exists r[\"io.systemd.Manager.FirmwareTimestamp.Realtime\"] then ts(v: r[\"io.systemd.Manager.FirmwareTimestamp.Realtime\"]) else \"\",\n      boot_loader: if exists r[\"io.systemd.Manager.LoaderTimestamp.Realtime\"] then ts(v: r[\"io.systemd.Manager.LoaderTimestamp.Realtime\"]) else \"\",\n      kernel: if exists r[\"io.systemd.Manager.KernelTimestamp.Realtime\"] then ts(v: r[\"io.systemd.Manager.KernelTimestamp.Realtime\"]) else \"\",\n      initrd: if exists r[\"io.systemd.Manager.InitRDTimestamp.Realtime\"] then ts(v: r[\"io.systemd.Manager.InitRDTimestamp.Realtime\"]) else \"\",\n      initrd_generators: if exists r[\"io.systemd.Manager.InitRDGeneratorsFinishTimestamp.Realtime\"] then ts(v: r[\"io.systemd.Manager.InitRDGeneratorsFinishTimestamp.Realtime\"]) else \"\",\n      initrd_units_loaded: if exists r[\"io.systemd.Manager.InitRDUnitsLoadFinishTimestamp.Realtime\"] then ts(v: r[\"io.systemd.Manager.InitRDUnitsLoadFinishTimestamp.Realtime\"]) else \"\",\n      security_policy: if exists r[\"io.systemd.Manager.SecurityFinishTimestamp.Realtime\"] then ts(v: r[\"io.systemd.Manager.SecurityFinishTimestamp.Realtime\"]) else \"\",\n      generators: if exists r[\"io.systemd.Manager.GeneratorsFinishTimestamp.Realtime\"] then ts(v: r[\"io.systemd.Manager.GeneratorsFinishTimestamp.Realtime\"]) else \"\",\n      units_loaded: if exists r[\"io.systemd.Manager.UnitsLoadFinishTimestamp.Realtime\"] then ts(v: r[\"io.systemd.Manager.UnitsLoadFinishTimestamp.Realtime\"]) else \"\",\n      userspace: if exists r[\"io.systemd.Manager.UserspaceTimestamp.Realtime\"] then ts(v: r[\"io.systemd.Manager.UserspaceTimestamp.Realtime\"]) else \"\",\n      boot_finished: if exists r[\"io.systemd.Manager.FinishTimestamp.Realtime\"] then ts(v: r[\"io.systemd.Manager.FinishTimestamp.Realtime\"]) else \"\"\n    }))\n  |> keep(columns: [\"firmware\", \"boot_loader\", \"kernel\", \"initrd\", \"initrd_generators\", \"initrd_units_loaded\", \"security_policy\", \"generators\", \"units_loaded\", \"userspace\", \"boot_finished\"])",
+          "refId": "A"
+        }
+      ],
+      "title": "Boot Timeline",
+      "type": "table",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_INFLUXDB}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 4,
+        "x": 0,
+        "y": 149
+      },
+      "id": 607,
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_INFLUXDB}"
+          },
+          "query": "from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.Manager.JobsQueued\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> keep(columns: [\"_value\"])",
+          "refId": "A"
+        }
+      ],
+      "title": "Jobs Queued",
+      "type": "stat",
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "textMode": "auto"
+      }
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_INFLUXDB}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 4,
+        "x": 4,
+        "y": 149
+      },
+      "id": 608,
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_INFLUXDB}"
+          },
+          "query": "from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.Manager.ReloadCount\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> keep(columns: [\"_value\"])",
+          "refId": "A"
+        }
+      ],
+      "title": "Manager Reloads",
+      "type": "stat",
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "textMode": "auto"
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 152
+      },
+      "id": 610,
+      "panels": [],
+      "title": "Unit Details",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_INFLUXDB}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 153
+      },
+      "id": 611,
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_INFLUXDB}"
+          },
+          "query": "load_state = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.Manager.UnitLoadState\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"load_state\")\n\nactive_state = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.Manager.UnitActiveState\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"active_state\")\n\nrestarts = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.Manager.NRestarts\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"restarts\")\n\nerrno = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.Manager.StatusErrno\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"errno\")\n\nactive_since = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.Manager.ActiveTimestamp\" and r.host == \"${host}\" and r._field == \"value\" and r.event == \"enter\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"active_since\")\n\ninactive_exit = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.Manager.InactiveExitTimestamp\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"inactive_exit\")\n\nstate_changed = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.Manager.StateChangeTimestamp\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"state_changed\")\n\nunion(tables: [load_state, active_state, restarts, errno, active_since, inactive_exit, state_changed])\n  |> pivot(rowKey: [\"object\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> rename(columns: {object: \"unit\"})\n  |> sort(columns: [\"unit\"])",
+          "refId": "A"
+        }
+      ],
+      "title": "Units Detail (load/active state, restarts, errno, timestamps)",
+      "type": "table",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 163
+      },
+      "id": 613,
+      "panels": [],
+      "title": "Pressure Stall Totals (cumulative)",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_INFLUXDB}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 24,
+        "x": 0,
+        "y": 164
+      },
+      "id": 614,
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_INFLUXDB}"
+          },
+          "query": "from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.Basic.PressureStallSeconds\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> group()\n  |> keep(columns: [\"resource\", \"type\", \"_value\"])\n  |> rename(columns: {_value: \"stall_seconds\"})\n  |> sort(columns: [\"resource\", \"type\"])",
+          "refId": "A"
+        }
+      ],
+      "title": "Pressure Stall Totals",
+      "type": "table",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 168
+      },
+      "id": 615,
+      "panels": [],
+      "title": "Disk Health",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_INFLUXDB}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 169
+      },
+      "id": 616,
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_INFLUXDB}"
+          },
+          "query": "vendor = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.DiskHealth.DiskVendor\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"vendor\")\n\nmodel = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.DiskHealth.DiskModel\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"model\")\n\nserial = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.DiskHealth.DiskSerial\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"serial\")\n\nsize_bytes = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.DiskHealth.DiskSizeBytes\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"size_bytes\")\n\nlogical_sector_bytes = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.DiskHealth.DiskLogicalSectorSizeBytes\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"logical_sector_bytes\")\n\nphysical_sector_bytes = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.DiskHealth.DiskPhysicalSectorSizeBytes\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"physical_sector_bytes\")\n\npower_on_hours = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.DiskHealth.DiskPowerOnHours\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"power_on_hours\")\n\npower_cycles = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.DiskHealth.DiskPowerCycles\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"power_cycles\")\n\nreallocated_sectors = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.DiskHealth.ATAReallocatedSectors\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"reallocated_sectors\")\n\npending_sectors = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.DiskHealth.ATAPendingSectors\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"pending_sectors\")\n\noffline_uncorrectable = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.DiskHealth.ATAOfflineUncorrectable\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"offline_uncorrectable\")\n\nsmart_failing = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.DiskHealth.ATASmartStatusFailing\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"smart_failing\")\n\navailable_spare_pct = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.DiskHealth.NVMeAvailableSparePercent\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"available_spare_pct\")\n\npercentage_used = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.DiskHealth.NVMePercentageUsed\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"percentage_used\")\n\ncritical_warning = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.DiskHealth.NVMeCriticalWarning\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"critical_warning\")\n\nmedia_errors = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.DiskHealth.NVMeMediaErrors\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"media_errors\")\n\nunion(tables: [vendor, model, serial, size_bytes, logical_sector_bytes, physical_sector_bytes, power_on_hours, power_cycles, reallocated_sectors, pending_sectors, offline_uncorrectable, smart_failing, available_spare_pct, percentage_used, critical_warning, media_errors])\n  |> pivot(rowKey: [\"object\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> rename(columns: {object: \"disk\"})\n  |> sort(columns: [\"disk\"])",
+          "refId": "A"
+        }
+      ],
+      "title": "Disk Health",
+      "type": "table",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_INFLUXDB}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "pointSize": 5,
+            "showPoints": "never",
+            "spanNulls": true
+          },
+          "unit": "celsius"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 179
+      },
+      "id": 617,
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_INFLUXDB}"
+          },
+          "query": "from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.HWMon.TemperatureCelsius\" and r._field == \"value\" and r.host == \"${host}\")\n  |> map(fn: (r) => ({ r with _field: r.object + \" \u00b7 \" + (if exists r.label then r.label else r.sensor) }))\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])",
+          "refId": "A"
+        }
+      ],
+      "title": "Disk / Sensor Temperatures",
+      "type": "timeseries",
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "min"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 187
+      },
+      "id": 620,
+      "panels": [],
+      "title": "Btrfs",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_INFLUXDB}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 188
+      },
+      "id": 621,
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_INFLUXDB}"
+          },
+          "query": "label = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.Btrfs.Filesystem.Label\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"label\")\n\nglobal_reserve = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.Btrfs.Filesystem.GlobalReserveSize\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"global_reserve_bytes\")\n\ncommits_total = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.Btrfs.Filesystem.CommitsTotal\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"commits_total\")\n\ncommit_seconds_total = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.Btrfs.Filesystem.CommitSecondsTotal\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"commit_seconds_total\")\n\nlast_commit_seconds = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.Btrfs.Filesystem.LastCommitSeconds\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"last_commit_seconds\")\n\nmax_commit_seconds = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.Btrfs.Filesystem.MaxCommitSeconds\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"max_commit_seconds\")\n\nquota = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.Btrfs.Quota\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"quota_enabled\")\n\nunion(tables: [label, global_reserve, commits_total, commit_seconds_total, last_commit_seconds, max_commit_seconds, quota])\n  |> pivot(rowKey: [\"object\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> rename(columns: {object: \"filesystem_uuid\"})\n  |> sort(columns: [\"filesystem_uuid\"])",
+          "refId": "A"
+        }
+      ],
+      "title": "Btrfs Filesystems",
+      "type": "table",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_INFLUXDB}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 196
+      },
+      "id": 622,
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_INFLUXDB}"
+          },
+          "query": "size_bytes = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.Btrfs.Allocation.SizeBytes\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"block_group_type\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"size_bytes\")\n\nmode = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.Btrfs.Allocation.SizeBytes\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"block_group_type\", \"mode\"])\n  |> rename(columns: {mode: \"_value\"})\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"mode\")\n\nused_bytes = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.Btrfs.Allocation.UsedBytes\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"block_group_type\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"used_bytes\")\n\nratio = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.Btrfs.Allocation.Ratio\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"block_group_type\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"ratio\")\n\nreserved_bytes = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.Btrfs.Allocation.ReservedBytes\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"block_group_type\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"reserved_bytes\")\n\nunion(tables: [size_bytes, mode, used_bytes, ratio, reserved_bytes])\n  |> pivot(rowKey: [\"object\", \"block_group_type\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> rename(columns: {object: \"filesystem_uuid\"})\n  |> sort(columns: [\"filesystem_uuid\", \"block_group_type\"])",
+          "refId": "A"
+        }
+      ],
+      "title": "Btrfs Allocation",
+      "type": "table",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_INFLUXDB}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 204
+      },
+      "id": 623,
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_INFLUXDB}"
+          },
+          "query": "size_bytes = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.Btrfs.Device.SizeBytes\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> keep(columns: [\"object\", \"uuid\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"size_bytes\")\n\nunused_bytes = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.Btrfs.Device.UnusedBytes\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> keep(columns: [\"object\", \"uuid\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"unused_bytes\")\n\nerrors_total = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.Btrfs.Device.ErrorsTotal\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> group(columns: [\"object\", \"uuid\"])\n  |> sum()\n  |> keep(columns: [\"object\", \"uuid\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"errors_total\")\n\nunion(tables: [size_bytes, unused_bytes, errors_total])\n  |> pivot(rowKey: [\"object\", \"uuid\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> rename(columns: {object: \"device\", uuid: \"filesystem_uuid\"})\n  |> sort(columns: [\"device\"])",
+          "refId": "A"
+        }
+      ],
+      "title": "Btrfs Devices",
+      "type": "table",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 212
+      },
+      "id": 625,
+      "panels": [],
+      "title": "Snapper",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_INFLUXDB}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 0,
+        "y": 213
+      },
+      "id": 626,
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_INFLUXDB}"
+          },
+          "query": "from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.Snapper.SnapshotCount\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> group()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> rename(columns: {object: \"config\", _value: \"snapshot_count\"})\n  |> sort(columns: [\"config\"])",
+          "refId": "A"
+        }
+      ],
+      "title": "Snapper Snapshot Counts",
+      "type": "table",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_INFLUXDB}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 16,
+        "x": 8,
+        "y": 213
+      },
+      "id": 627,
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_INFLUXDB}"
+          },
+          "query": "description = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.Snapper.Snapshot\" and r._field == \"value\" and r.host == \"${host}\" and exists r.description)\n  |> last()\n  |> keep(columns: [\"object\", \"_value\", \"description\"])\n  |> rename(columns: {_value: \"snum\", description: \"val\"})\n  |> map(fn: (r) => ({ r with val: display(v: r.val) }))\n  |> set(key: \"_field\", value: \"description\")\n\ndate = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.Snapper.Snapshot\" and r._field == \"value\" and r.host == \"${host}\" and exists r.date)\n  |> last()\n  |> keep(columns: [\"object\", \"_value\", \"date\"])\n  |> rename(columns: {_value: \"snum\", date: \"val\"})\n  |> map(fn: (r) => ({ r with val: display(v: r.val) }))\n  |> set(key: \"_field\", value: \"date\")\n\nsnap_type = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.Snapper.Snapshot\" and r._field == \"value\" and r.host == \"${host}\" and exists r.type)\n  |> last()\n  |> keep(columns: [\"object\", \"_value\", \"type\"])\n  |> rename(columns: {_value: \"snum\", type: \"val\"})\n  |> map(fn: (r) => ({ r with val: display(v: r.val) }))\n  |> set(key: \"_field\", value: \"type\")\n\nsnap_user = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.Snapper.Snapshot\" and r._field == \"value\" and r.host == \"${host}\" and exists r.user)\n  |> last()\n  |> keep(columns: [\"object\", \"_value\", \"user\"])\n  |> rename(columns: {_value: \"snum\", user: \"val\"})\n  |> map(fn: (r) => ({ r with val: display(v: r.val) }))\n  |> set(key: \"_field\", value: \"user\")\n\ncleanup = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.Snapper.Snapshot\" and r._field == \"value\" and r.host == \"${host}\" and exists r.cleanup)\n  |> last()\n  |> keep(columns: [\"object\", \"_value\", \"cleanup\"])\n  |> rename(columns: {_value: \"snum\", cleanup: \"val\"})\n  |> map(fn: (r) => ({ r with val: display(v: r.val) }))\n  |> set(key: \"_field\", value: \"cleanup\")\n\ndefault_flag = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.Snapper.Snapshot\" and r._field == \"value\" and r.host == \"${host}\" and exists r.default)\n  |> last()\n  |> keep(columns: [\"object\", \"_value\", \"default\"])\n  |> rename(columns: {_value: \"snum\", default: \"val\"})\n  |> map(fn: (r) => ({ r with val: display(v: r.val) }))\n  |> set(key: \"_field\", value: \"default\")\n\nactive = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.Snapper.Snapshot\" and r._field == \"value\" and r.host == \"${host}\" and exists r.active)\n  |> last()\n  |> keep(columns: [\"object\", \"_value\", \"active\"])\n  |> rename(columns: {_value: \"snum\", active: \"val\"})\n  |> map(fn: (r) => ({ r with val: display(v: r.val) }))\n  |> set(key: \"_field\", value: \"active\")\n\nused_space = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"org.openSUSE.Metrics.Snapper.Snapshot\" and r._field == \"value\" and r.host == \"${host}\" and exists r.used_space)\n  |> last()\n  |> keep(columns: [\"object\", \"_value\", \"used_space\"])\n  |> rename(columns: {_value: \"snum\", used_space: \"val\"})\n  |> map(fn: (r) => ({ r with val: display(v: r.val) }))\n  |> set(key: \"_field\", value: \"used_space\")\n\nunion(tables: [description, date, snap_type, snap_user, cleanup, default_flag, active, used_space])\n  |> pivot(rowKey: [\"object\", \"snum\"], columnKey: [\"_field\"], valueColumn: \"val\")\n  |> group(columns: [\"object\"])\n  |> sort(columns: [\"snum\"], desc: true)\n  |> limit(n: 10)\n  |> group()\n  |> rename(columns: {object: \"config\", snum: \"number\"})\n  |> sort(columns: [\"config\", \"number\"], desc: true)",
+          "refId": "A"
+        }
+      ],
+      "title": "Snapper Recent Snapshots (10 most recent per config)",
+      "type": "table",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 221
+      },
+      "id": 630,
+      "panels": [],
+      "title": "Login Sessions",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_INFLUXDB}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 16,
+        "x": 0,
+        "y": 222
+      },
+      "id": 631,
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_INFLUXDB}"
+          },
+          "query": "current = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.Login.CurrentSessions\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> keep(columns: [\"class\", \"_value\"])\n  |> rename(columns: {_value: \"current\"})\n\nstarted = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.Login.SessionsStarted\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> keep(columns: [\"class\", \"_value\"])\n  |> rename(columns: {_value: \"started\"})\n\njoin(tables: {current: current, started: started}, on: [\"class\"])\n  |> filter(fn: (r) => r.current > 0 or r.started > 0)\n  |> sort(columns: [\"class\"])",
+          "refId": "A"
+        }
+      ],
+      "title": "Login Sessions by Class",
+      "type": "table",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_INFLUXDB}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 222
+      },
+      "id": 632,
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_INFLUXDB}"
+          },
+          "query": "from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.Login.SuspendCounter\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> group()\n  |> keep(columns: [\"result\", \"_value\"])\n  |> rename(columns: {_value: \"count\"})\n  |> sort(columns: [\"result\"])",
+          "refId": "A"
+        }
+      ],
+      "title": "Suspend Cycles",
+      "type": "table",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 230
+      },
+      "id": 635,
+      "panels": [],
+      "title": "Power Source",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_INFLUXDB}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "AC Power",
+                  "color": "green"
+                },
+                "0": {
+                  "text": "Battery",
+                  "color": "yellow"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 231
+      },
+      "id": 636,
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_INFLUXDB}"
+          },
+          "query": "from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.PowerSource.ACPower\" and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> keep(columns: [\"_value\"])",
+          "refId": "A"
+        }
+      ],
+      "title": "AC Power",
+      "type": "stat",
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "textMode": "auto"
+      }
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_INFLUXDB}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "pointSize": 5,
+            "showPoints": "never",
+            "spanNulls": true
+          },
+          "unit": "percent",
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 18,
+        "x": 6,
+        "y": 231
+      },
+      "id": 637,
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_INFLUXDB}"
+          },
+          "query": "from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.PowerSource.BatteryCapacityPercent\" and r._field == \"value\" and r.host == \"${host}\")\n  |> map(fn: (r) => ({ r with _field: r.object }))\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])",
+          "refId": "A"
+        }
+      ],
+      "title": "Power Source Battery Charge",
+      "type": "timeseries",
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "min"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_INFLUXDB}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 239
+      },
+      "id": 638,
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_INFLUXDB}"
+          },
+          "query": "status = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.PowerSource.BatteryStatus\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"status\")\n\npower_watts = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.PowerSource.BatteryPowerWatts\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"power_watts\")\n\ncycle_count = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.PowerSource.BatteryCycleCount\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"cycle_count\")\n\nhealth_percent = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.PowerSource.BatteryHealthPercent\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"health_percent\")\n\nunion(tables: [status, power_watts, cycle_count, health_percent])\n  |> pivot(rowKey: [\"object\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> rename(columns: {object: \"battery\"})\n  |> sort(columns: [\"battery\"])",
+          "refId": "A"
+        }
+      ],
+      "title": "Power Source Battery Info",
+      "type": "table",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 247
+      },
+      "id": 640,
+      "panels": [],
+      "title": "Network Interface State",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_INFLUXDB}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 248
+      },
+      "id": 641,
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_INFLUXDB}"
+          },
+          "query": "from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => (r._measurement == \"io.systemd.Network.ManagedInterfaces\" or r._measurement == \"org.openSUSE.Metrics.Network.ManagedInterfaces\") and r._field == \"value\" and r.host == \"${host}\")\n  |> last()\n  |> keep(columns: [\"_value\"])",
+          "refId": "A"
+        }
+      ],
+      "title": "Managed Interfaces",
+      "type": "stat",
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "textMode": "auto"
+      }
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_INFLUXDB}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 18,
+        "x": 6,
+        "y": 248
+      },
+      "id": 642,
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_INFLUXDB}"
+          },
+          "query": "administrative_state = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.Network.AdministrativeState\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"administrative_state\")\n\noperational_state = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.Network.OperationalState\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"operational_state\")\n\ncarrier_state = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.Network.CarrierState\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"carrier_state\")\n\naddress_state = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.Network.AddressState\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"address_state\")\n\nipv4_address_state = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.Network.IPv4AddressState\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"ipv4_address_state\")\n\nipv6_address_state = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.Network.IPv6AddressState\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"ipv6_address_state\")\n\nrequired_for_online = from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"io.systemd.Network.RequiredForOnline\" and r.host == \"${host}\" and r._field == \"value\")\n  |> last()\n  |> keep(columns: [\"object\", \"_value\"])\n  |> map(fn: (r) => ({ r with _value: display(v: r._value) }))\n  |> set(key: \"_field\", value: \"required_for_online\")\n\nunion(tables: [administrative_state, operational_state, carrier_state, address_state, ipv4_address_state, ipv6_address_state, required_for_online])\n  |> pivot(rowKey: [\"object\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> rename(columns: {object: \"interface\"})\n  |> sort(columns: [\"interface\"])",
+          "refId": "A"
+        }
+      ],
+      "title": "Network Interface State",
+      "type": "table",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
     }
   ],
   "refresh": "5m",
@@ -2510,6 +3606,6 @@
   "timezone": "",
   "title": "systemd-report",
   "uid": "sd-report-collector",
-  "version": 10,
+  "version": 11,
   "weekStart": ""
 }
