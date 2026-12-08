@@ -254,6 +254,9 @@
   <h2 class="section-title">Disks</h2>
   <div class="cards-grid" id="disk-cards"></div>
 
+  <h2 class="section-title">Btrfs</h2>
+  <div class="cards-grid" id="btrfs-cards"></div>
+
   <h2 class="section-title">Snapper</h2>
   <div class="cards-grid" id="snapper-cards"></div>
 
@@ -1054,6 +1057,137 @@ function kv(container, label, val, title) {
         const sub = `${m.fields && m.fields.fileSystemType || ''} ${m.object}`.trim();
         fillMeter(c, pct, sev, m.object, `${fmtBytes(usedBytes)} / ${fmtBytes(size)}`, sub, desc('io.systemd.DiskSpace.SizeBytes'));
       });
+    }
+
+    grid.appendChild(c);
+  });
+})();
+
+/* ---------- btrfs ---------- */
+(function renderBtrfsCards() {
+  const grid = document.getElementById('btrfs-cards');
+
+  const uuids = [...new Set([
+    ...byName('org.openSUSE.Metrics.Btrfs.Filesystem.Label').map(m => m.object),
+    ...byName('org.openSUSE.Metrics.Btrfs.Filesystem.GlobalReserveSize').map(m => m.object),
+    ...byName('org.openSUSE.Metrics.Btrfs.Quota').map(m => m.object),
+  ])].filter(Boolean).sort();
+  if (!uuids.length) return;
+
+  function fsValue(name, uuid) {
+    const m = METRICS.find(x => x.name === name && x.object === uuid);
+    return m ? m.value : undefined;
+  }
+
+  uuids.forEach(uuid => {
+    const label = fsValue('org.openSUSE.Metrics.Btrfs.Filesystem.Label', uuid);
+
+    const c = el('div', { class: 'card' });
+    c.appendChild(el('h3', { text: label ? `${label} — ${uuid}` : uuid }));
+
+    const reserve = fsValue('org.openSUSE.Metrics.Btrfs.Filesystem.GlobalReserveSize', uuid);
+    kv(c, 'Global reserve', reserve != null ? fmtBytes(reserve) : null, desc('org.openSUSE.Metrics.Btrfs.Filesystem.GlobalReserveSize'));
+    kv(c, 'Commits', fsValue('org.openSUSE.Metrics.Btrfs.Filesystem.CommitsTotal', uuid), desc('org.openSUSE.Metrics.Btrfs.Filesystem.CommitsTotal'));
+    const commitTotal = fsValue('org.openSUSE.Metrics.Btrfs.Filesystem.CommitSecondsTotal', uuid);
+    kv(c, 'Commit time (total)', commitTotal != null ? fmtDurationSeconds(commitTotal) : null, desc('org.openSUSE.Metrics.Btrfs.Filesystem.CommitSecondsTotal'));
+    const lastCommit = fsValue('org.openSUSE.Metrics.Btrfs.Filesystem.LastCommitSeconds', uuid);
+    kv(c, 'Last commit', lastCommit != null ? fmtDurationSeconds(lastCommit) : null, desc('org.openSUSE.Metrics.Btrfs.Filesystem.LastCommitSeconds'));
+    const maxCommit = fsValue('org.openSUSE.Metrics.Btrfs.Filesystem.MaxCommitSeconds', uuid);
+    kv(c, 'Max commit', maxCommit != null ? fmtDurationSeconds(maxCommit) : null, desc('org.openSUSE.Metrics.Btrfs.Filesystem.MaxCommitSeconds'));
+
+    const quotaM = METRICS.find(x => x.name === 'org.openSUSE.Metrics.Btrfs.Quota' && x.object === uuid);
+    if (quotaM) {
+      const enabled = quotaM.value === 'yes';
+      const row = el('div', { class: 'kv' });
+      row.title = desc('org.openSUSE.Metrics.Btrfs.Quota');
+      row.appendChild(el('span', { class: 'k', text: 'Quota' }));
+      const vSpan = el('span', { class: 'v' });
+      vSpan.innerHTML = enabled
+        ? `<span class="badge" style="background:${severityColor('good')}">yes</span>`
+        : `<span class="badge muted">no</span>`;
+      row.appendChild(vSpan);
+      c.appendChild(row);
+
+      const f = quotaM.fields || {};
+      if (enabled) {
+        kv(c, 'Qgroup mode', f.mode);
+        kv(c, 'Rescan needed', f.inconsistent === true ? 'yes' : (f.inconsistent === false ? 'no' : null));
+        kv(c, 'Limits overridden', f.override_limits === true ? 'yes' : (f.override_limits === false ? 'no' : null));
+        kv(c, 'Drop subtree threshold', f.drop_subtree_threshold);
+        kv(c, 'Qgroups', f.total_count != null ? `${f.total_count} (level 0: ${f.level_0_count})` : null);
+      }
+    }
+
+    function allocPick(name, bgType, mode) {
+      const m = METRICS.find(x => x.name === name && x.object === uuid && x.fields
+        && x.fields.block_group_type === bgType && (mode === undefined || x.fields.mode === mode));
+      return m ? m.value : undefined;
+    }
+
+    const allocRows = byName('org.openSUSE.Metrics.Btrfs.Allocation.SizeBytes')
+      .filter(m => m.object === uuid)
+      .map(m => {
+        const bgType = m.fields && m.fields.block_group_type;
+        const mode = m.fields && m.fields.mode;
+        return {
+          bgType, mode,
+          size: m.value,
+          used: allocPick('org.openSUSE.Metrics.Btrfs.Allocation.UsedBytes', bgType, mode),
+          reserved: allocPick('org.openSUSE.Metrics.Btrfs.Allocation.ReservedBytes', bgType),
+          ratio: allocPick('org.openSUSE.Metrics.Btrfs.Allocation.Ratio', bgType, mode),
+        };
+      })
+      .sort((a, b) => (a.bgType || '').localeCompare(b.bgType || ''));
+
+    if (allocRows.length) {
+      c.appendChild(el('h3', { style: 'margin-top:14px;', text: 'Block group allocation' }));
+      const wrap = el('div', { class: 'scroll-list' });
+      const table = el('table');
+      table.innerHTML = `<thead><tr>
+          <th>Type</th><th>Mode</th><th class="num">Size</th><th class="num">Used</th><th class="num">Reserved</th><th class="num">Ratio</th>
+        </tr></thead>
+        <tbody>${allocRows.map(r => `<tr>
+            <td>${escapeHtml(r.bgType || '—')}</td>
+            <td>${escapeHtml(r.mode || '—')}</td>
+            <td class="num">${fmtBytes(r.size)}</td>
+            <td class="num">${r.used != null ? fmtBytes(r.used) : '—'}</td>
+            <td class="num">${r.reserved != null ? fmtBytes(r.reserved) : '—'}</td>
+            <td class="num">${r.ratio != null ? r.ratio.toFixed(2) + '×' : '—'}</td>
+          </tr>`).join('')}</tbody>`;
+      wrap.appendChild(table);
+      c.appendChild(wrap);
+    }
+
+    const devices = [...new Set(
+      byName('org.openSUSE.Metrics.Btrfs.Device.SizeBytes').filter(m => m.fields && m.fields.uuid === uuid).map(m => m.object)
+    )].sort();
+
+    if (devices.length) {
+      c.appendChild(el('h3', { style: 'margin-top:14px;', text: 'Devices' }));
+      const wrap = el('div', { class: 'scroll-list' });
+      const table = el('table');
+      table.innerHTML = `<thead><tr>
+          <th>Device</th><th class="num">Size</th><th class="num">Unused</th><th>Errors</th>
+        </tr></thead>
+        <tbody>${devices.map(dev => {
+          const sizeM = METRICS.find(x => x.name === 'org.openSUSE.Metrics.Btrfs.Device.SizeBytes' && x.object === dev && x.fields && x.fields.uuid === uuid);
+          const unusedM = METRICS.find(x => x.name === 'org.openSUSE.Metrics.Btrfs.Device.UnusedBytes' && x.object === dev && x.fields && x.fields.uuid === uuid);
+          const errorMetrics = byName('org.openSUSE.Metrics.Btrfs.Device.ErrorsTotal').filter(x => x.object === dev && x.fields && x.fields.uuid === uuid);
+          const errorsTotal = errorMetrics.reduce((sum, x) => sum + (x.value || 0), 0);
+          const errorDetail = errorMetrics.filter(x => x.value > 0).map(x => `${x.fields.type}: ${x.value}`).join(', ');
+          const errorsHtml = errorMetrics.length === 0 ? '—'
+            : errorsTotal === 0
+              ? `<span class="badge" style="background:${severityColor('good')}">none</span>`
+              : `<span class="badge" style="background:${severityColor('critical')}" title="${escapeHtml(errorDetail)}">${errorsTotal}</span>`;
+          return `<tr>
+            <td class="mono">${escapeHtml(dev)}</td>
+            <td class="num">${sizeM ? fmtBytes(sizeM.value) : '—'}</td>
+            <td class="num">${unusedM ? fmtBytes(unusedM.value) : '—'}</td>
+            <td>${errorsHtml}</td>
+          </tr>`;
+        }).join('')}</tbody>`;
+      wrap.appendChild(table);
+      c.appendChild(wrap);
     }
 
     grid.appendChild(c);
