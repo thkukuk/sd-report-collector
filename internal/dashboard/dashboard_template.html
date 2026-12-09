@@ -1336,7 +1336,7 @@ function kv(container, label, val, title) {
             <td>${escapeHtml(f.type || '—')}</td>
             <td>${escapeHtml(f.user || '—')}</td>
             <td>${escapeHtml(f.cleanup || '—')}</td>
-            <td class="num">${f.used_space != null ? fmtBytes(f.used_space) : '—'}</td>
+            <td class="num"${f.qgroup_inconsistent ? ' style="color:var(--warning)" title="qgroup data is inconsistent, used space may be outdated"' : ''}>${f.used_space != null ? fmtBytes(f.used_space) : '—'}</td>
             <td>${flags.join(' ') || '—'}</td>
           </tr>`;
         }).join('')}</tbody>`;
