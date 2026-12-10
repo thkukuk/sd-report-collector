@@ -207,3 +207,60 @@ func TestGenerateWithSignedReport(t *testing.T) {
 		t.Errorf("signature record leaked into output: %s", html)
 	}
 }
+
+func TestHostListUsesConfiguredHosts(t *testing.T) {
+	cfg := &config.DashboardConfig{OutputDirectory: t.TempDir(), Hosts: []string{"beta", "alpha"}}
+
+	got, err := hostList(cfg, "gamma")
+	if err != nil {
+		t.Fatalf("hostList: %v", err)
+	}
+	want := []string{"index", "alpha", "beta", "gamma"}
+	if !slicesEqual(got, want) {
+		t.Errorf("hostList = %v, want %v", got, want)
+	}
+}
+
+func TestHostListDiscoversFromDiskWhenUnconfigured(t *testing.T) {
+	outDir := t.TempDir()
+	for _, name := range []string{"alpha.html", "beta.html", "index.html", "notes.txt"} {
+		if err := os.WriteFile(filepath.Join(outDir, name), []byte("x"), 0o644); err != nil {
+			t.Fatalf("writing %s: %v", name, err)
+		}
+	}
+	cfg := &config.DashboardConfig{OutputDirectory: outDir}
+
+	got, err := hostList(cfg, "gamma")
+	if err != nil {
+		t.Fatalf("hostList: %v", err)
+	}
+	want := []string{"index", "alpha", "beta", "gamma"}
+	if !slicesEqual(got, want) {
+		t.Errorf("hostList = %v, want %v", got, want)
+	}
+}
+
+func TestHostListDiscoveryMissingOutputDirectory(t *testing.T) {
+	cfg := &config.DashboardConfig{OutputDirectory: filepath.Join(t.TempDir(), "does-not-exist")}
+
+	got, err := hostList(cfg, "solo")
+	if err != nil {
+		t.Fatalf("hostList: %v", err)
+	}
+	want := []string{"index", "solo"}
+	if !slicesEqual(got, want) {
+		t.Errorf("hostList = %v, want %v", got, want)
+	}
+}
+
+func slicesEqual(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}

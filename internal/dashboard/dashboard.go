@@ -72,7 +72,12 @@ func Generate(cfg *config.DashboardConfig, signStatus, reportPath string) (strin
 		hostname = "unknown"
 	}
 
-	html, err := render(tmpl, reportJSON, describe, hostList(cfg.Hosts, hostname), hostname, signStatus)
+	hosts, err := hostList(cfg, hostname)
+	if err != nil {
+		return "", 0, err
+	}
+
+	html, err := render(tmpl, reportJSON, describe, hosts, hostname, signStatus)
 	if err != nil {
 		return "", 0, err
 	}
@@ -121,10 +126,22 @@ func loadTemplate(path string) ([]byte, error) {
 	return data, nil
 }
 
-// hostList returns the configured hosts plus current (deduplicated and
-// sorted), so the dashboard's host switcher always offers at least the host
-// it was just generated for, even if it's missing from the configuration.
-func hostList(configured []string, current string) []string {
+// hostList returns the hosts to offer in the dashboard's host switcher: the
+// configured hosts if any are set, otherwise every host with a dashboard
+// already on disk, discovered via discoverHosts. Either way, current (the
+// host being rendered right now) is included even if its dashboard file
+// doesn't exist yet, and "index" is prepended so the switcher can always
+// get back to the overview page.
+func hostList(cfg *config.DashboardConfig, current string) ([]string, error) {
+	configured := cfg.Hosts
+	if len(configured) == 0 {
+		var err error
+		configured, err = discoverHosts(cfg.OutputDirectory)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	set := map[string]struct{}{current: {}}
 	for _, h := range configured {
 		set[h] = struct{}{}
@@ -134,7 +151,30 @@ func hostList(configured []string, current string) []string {
 		hosts = append(hosts, h)
 	}
 	sort.Strings(hosts)
-	return hosts
+	return append([]string{"index"}, hosts...), nil
+}
+
+// discoverHosts lists the hostnames with a dashboard already written to dir,
+// by stripping ".html" off every "*.html" file except "index.html". It
+// returns an empty list, not an error, if dir doesn't exist yet (e.g. on the
+// very first report this plugin ever renders).
+func discoverHosts(dir string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("reading %s: %w", dir, err)
+	}
+	var hosts []string
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || filepath.Ext(name) != ".html" || name == "index.html" {
+			continue
+		}
+		hosts = append(hosts, strings.TrimSuffix(name, ".html"))
+	}
+	return hosts, nil
 }
 
 // render substitutes the template's JSON placeholders. reportJSON is

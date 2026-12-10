@@ -410,7 +410,8 @@ dashboard=/usr/libexec/sd-report-collector/sd-report-dashboard
             host switcher, letting an administrator jump between the
             dashboards generated for different machines. The current host is
             always included even if missing here. Unset by default, which
-            hides the switcher.
+            means the list will be build from the files in
+	    <option>OutputDirectory</option>.
           </para>
         </listitem>
       </varlistentry>
