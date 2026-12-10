@@ -23,6 +23,26 @@ func (l *stringList) Set(value string) error {
 	return nil
 }
 
+// parseArgs parses args with fs, allowing flags and positional arguments to
+// be interleaved in any order. The flag package otherwise stops parsing at
+// the first non-flag argument, so e.g. "client myhost --force" would
+// otherwise leave "--force" as an unwanted second positional argument.
+func parseArgs(fs *flag.FlagSet, args []string) ([]string, error) {
+	var positional []string
+	for {
+		if err := fs.Parse(args); err != nil {
+			return nil, err
+		}
+		remaining := fs.Args()
+		if len(remaining) == 0 {
+			break
+		}
+		positional = append(positional, remaining[0])
+		args = remaining[1:]
+	}
+	return positional, nil
+}
+
 func usage() {
 	fmt.Fprintf(os.Stderr, `Usage:
   sd-report-certs init [--force] [--san=<name-or-ip>]...
@@ -63,8 +83,11 @@ func main() {
 		force := fs.Bool("force", false, "regenerate an existing CA/server certificate")
 		var sans stringList
 		fs.Var(&sans, "san", "additional hostname or IP address for the server certificate (repeatable)")
-		fs.Parse(os.Args[2:])
-		if fs.NArg() != 0 {
+		positional, err := parseArgs(fs, os.Args[2:])
+		if err != nil {
+			os.Exit(2)
+		}
+		if len(positional) != 0 {
 			usage()
 		}
 		if err := certgen.Init(certgen.DefaultBaseDir, sans, *force); err != nil {
@@ -77,8 +100,11 @@ func main() {
 		force := fs.Bool("force", false, "regenerate an existing server certificate")
 		var sans stringList
 		fs.Var(&sans, "san", "additional hostname or IP address for the server certificate (repeatable)")
-		fs.Parse(os.Args[2:])
-		if fs.NArg() != 0 {
+		positional, err := parseArgs(fs, os.Args[2:])
+		if err != nil {
+			os.Exit(2)
+		}
+		if len(positional) != 0 {
 			usage()
 		}
 		if err := certgen.Server(certgen.DefaultBaseDir, sans, *force); err != nil {
@@ -89,11 +115,14 @@ func main() {
 	case "client":
 		fs := flag.NewFlagSet("client", flag.ExitOnError)
 		force := fs.Bool("force", false, "overwrite an existing client certificate")
-		fs.Parse(os.Args[2:])
-		if fs.NArg() != 1 {
+		positional, err := parseArgs(fs, os.Args[2:])
+		if err != nil {
+			os.Exit(2)
+		}
+		if len(positional) != 1 {
 			usage()
 		}
-		if err := certgen.Client(certgen.DefaultBaseDir, fs.Arg(0), *force); err != nil {
+		if err := certgen.Client(certgen.DefaultBaseDir, positional[0], *force); err != nil {
 			fmt.Fprintln(os.Stderr, "sd-report-certs:", err)
 			os.Exit(1)
 		}
