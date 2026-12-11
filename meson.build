@@ -6,7 +6,7 @@ project(
                   'sysconfdir=/etc',
                   'localstatedir=/var'],
   license : ['Apache-2.0'],
-  version : '0.12',
+  version : '0.13',
 )
 
 
