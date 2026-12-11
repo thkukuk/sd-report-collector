@@ -331,14 +331,17 @@ instead of the config file. See `dist/sd-report-collector.conf` for all keys
 and their defaults.
 
 Each metric family becomes an InfluxDB measurement (e.g.
-`io.systemd.Basic.LoadAverage1Min`), with its value written to a single
-`value` field. The report's hostname, its sign-status (`sign_status`: the
-same `unsigned`/`trusted`/`known`/`first-seen` value shown on the dashboard,
-see "Verifying signed reports" above), and the metric's `object` (if any,
-e.g. a unit name, mount point, or device) and label fields (e.g. `type`,
-`resource`, `source`) become tags. The report's own report ID is
-intentionally not stored, since it is unique per upload and would otherwise
-explode series cardinality.
+`io.systemd.Basic.LoadAverage1Min`), with its value written to a `value`
+field, alongside a `sign_status` field carrying the report's sign-status
+(the same `unsigned`/`trusted`/`known`/`first-seen` value shown on the
+dashboard, see "Verifying signed reports" above). The report's hostname and
+the metric's `object` (if any, e.g. a unit name, mount point, or device) and
+label fields (e.g. `type`, `resource`, `source`) become tags. `sign_status`
+is deliberately a field rather than a tag: it changes over a host's lifetime
+independently of any metric value, and tagging points with it would split
+every series in two the moment it changes, breaking `last()`-style dashboard
+queries. The report's own report ID is intentionally not stored, since it is
+unique per upload and would otherwise explode series cardinality.
 
 Metric families can be excluded from export with `ExcludeMetrics`, a
 comma-separated list of patterns matched against the family name, e.g.:

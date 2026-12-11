@@ -145,17 +145,19 @@ func matchesAny(name string, patterns []string) bool {
 }
 
 // metricPoint turns one report metric into an InfluxDB point: the metric
-// family name as measurement, "host", "sign_status" (and "object", if any)
-// plus the metric's own label fields as tags, and the value under a single
-// "value" field. The report's reportID is deliberately not stored anywhere
-// here: it is unique per upload, and tagging points with it would explode
-// series cardinality for no benefit.
+// family name as measurement, "host" (and "object", if any) plus the
+// metric's own label fields as tags, and the value under a "value" field
+// plus signStatus under a "sign_status" field. sign_status is deliberately
+// a field, not a tag: it changes over a host's lifetime (unsigned ->
+// first-seen -> known) independently of any metric value, and tagging
+// points with it would split every series in two the moment it changes,
+// making last()-style dashboard queries return one row per sign_status ever
+// seen instead of one current value. The report's reportID is deliberately
+// not stored anywhere here either: it is unique per upload, and tagging
+// points with it would explode series cardinality for no benefit.
 func metricPoint(m reportMetric, hostname, signStatus string, timestamp time.Time) *write.Point {
-	tags := make(map[string]string, len(m.Fields)+3)
+	tags := make(map[string]string, len(m.Fields)+2)
 	tags["host"] = hostname
-	if signStatus != "" {
-		tags["sign_status"] = signStatus
-	}
 	if m.Object != "" {
 		tags["object"] = m.Object
 	}
@@ -164,6 +166,9 @@ func metricPoint(m reportMetric, hostname, signStatus string, timestamp time.Tim
 	}
 
 	fields := map[string]interface{}{"value": m.Value}
+	if signStatus != "" {
+		fields["sign_status"] = signStatus
+	}
 	return influxdb2.NewPoint(m.Name, tags, fields, timestamp)
 }
 

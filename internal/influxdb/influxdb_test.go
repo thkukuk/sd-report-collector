@@ -93,14 +93,14 @@ func TestBuildPointsFromFixtureReport(t *testing.T) {
 		if !p.Time().Equal(wantTime) {
 			t.Fatalf("point %s timestamp = %v, want %v", p.Name(), p.Time(), wantTime)
 		}
-		tagValue := ""
-		for _, tag := range p.TagList() {
-			if tag.Key == "sign_status" {
-				tagValue = tag.Value
+		fieldValue := ""
+		for _, field := range p.FieldList() {
+			if field.Key == "sign_status" {
+				fieldValue, _ = field.Value.(string)
 			}
 		}
-		if tagValue != "trusted" {
-			t.Fatalf("point %s sign_status tag = %q, want %q", p.Name(), tagValue, "trusted")
+		if fieldValue != "trusted" {
+			t.Fatalf("point %s sign_status field = %q, want %q", p.Name(), fieldValue, "trusted")
 		}
 	}
 }
@@ -159,7 +159,6 @@ func TestBuildPointsTagsAndFields(t *testing.T) {
 	}
 	want := map[string]string{
 		"host":           "otherhost",
-		"sign_status":    "known",
 		"object":         "/",
 		"source":         "/dev/vda2",
 		"fileSystemType": "btrfs",
@@ -169,13 +168,22 @@ func TestBuildPointsTagsAndFields(t *testing.T) {
 			t.Errorf("tag %q = %q, want %q", k, tags[k], v)
 		}
 	}
-
-	fields := diskPoint.FieldList()
-	if len(fields) != 1 || fields[0].Key != "value" {
-		t.Fatalf("fields = %+v, want a single %q field", fields, "value")
+	if _, ok := tags["sign_status"]; ok {
+		t.Errorf("sign_status should not be a tag, got tags = %+v", tags)
 	}
-	if fields[0].Value.(float64) != 123 {
-		t.Errorf("value field = %v, want 123", fields[0].Value)
+
+	fields := map[string]interface{}{}
+	for _, field := range diskPoint.FieldList() {
+		fields[field.Key] = field.Value
+	}
+	if len(fields) != 2 {
+		t.Fatalf("fields = %+v, want a %q and a %q field", fields, "value", "sign_status")
+	}
+	if fields["value"].(float64) != 123 {
+		t.Errorf("value field = %v, want 123", fields["value"])
+	}
+	if fields["sign_status"] != "known" {
+		t.Errorf("sign_status field = %v, want %q", fields["sign_status"], "known")
 	}
 }
 
