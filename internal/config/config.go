@@ -1,6 +1,9 @@
 package config
 
-import "errors"
+import (
+	"errors"
+	"path/filepath"
+)
 
 const (
 	projectName  = "sd-report-collector"
@@ -8,6 +11,11 @@ const (
 	configName   = "sd-report-collector"
 	configSuffix = "conf"
 )
+
+// pluginDir is where a [Plugins] entry that isn't an absolute path is
+// looked up. Set via -ldflags at build time from meson's configured
+// libexecdir; this default matches meson_options.txt's own default.
+var pluginDir = "/usr/libexec/sd-report-collector"
 
 // Plugin is a named external program invoked with the full path of a saved
 // report after it has been written to disk.
@@ -118,8 +126,17 @@ func Load() (*Config, error) {
 		if path == "" {
 			continue
 		}
-		cfg.Plugins = append(cfg.Plugins, Plugin{Name: name, Path: path})
+		cfg.Plugins = append(cfg.Plugins, Plugin{Name: name, Path: resolvePluginPath(path)})
 	}
 
 	return &cfg, nil
+}
+
+// resolvePluginPath returns path unchanged if it is absolute, otherwise
+// resolves it against the standard plugin directory.
+func resolvePluginPath(path string) string {
+	if filepath.IsAbs(path) {
+		return path
+	}
+	return filepath.Join(pluginDir, path)
 }

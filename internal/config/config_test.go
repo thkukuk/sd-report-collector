@@ -70,6 +70,24 @@ notify=/bin/false
 	}
 }
 
+func TestResolvePluginPath(t *testing.T) {
+	cases := []struct {
+		name string
+		path string
+		want string
+	}{
+		{"absolute path is unchanged", "/opt/plugins/notify", "/opt/plugins/notify"},
+		{"bare name resolves under plugin dir", "notify", "/usr/libexec/sd-report-collector/notify"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := resolvePluginPath(tc.path); got != tc.want {
+				t.Errorf("resolvePluginPath(%q) = %q, want %q", tc.path, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestGetStringFallback(t *testing.T) {
 	dir := t.TempDir()
 

@@ -14,7 +14,7 @@ go = find_program('go')
 
 source_root = meson.project_source_root()
 
-pkglibexecdir = get_option('libexecdir') / meson.project_name()
+pkglibexecdir = get_option('prefix') / get_option('libexecdir') / meson.project_name()
 pkgdatadir = get_option('datadir') / meson.project_name()
 
 go_env = environment()
@@ -44,7 +44,7 @@ binaries = {
   'sd-report-mqtt-client': get_option('bindir'),
 }
 
-version_ldflags = '-X sd-report-collector/internal/version.Name=' + meson.project_name() + ' -X sd-report-collector/internal/version.Version=' + meson.project_version()
+version_ldflags = '-X sd-report-collector/internal/version.Name=' + meson.project_name() + ' -X sd-report-collector/internal/version.Version=' + meson.project_version() + ' -X sd-report-collector/internal/config.pluginDir=' + pkglibexecdir
 
 built_binaries = {}
 foreach name, install_subdir : binaries

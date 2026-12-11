@@ -4,6 +4,7 @@ xsltproc_flags = [
         '--nonet',
         '--xinclude',
         '--stringparam', 'version', '@0@'.format(meson.project_version()),
+        '--stringparam', 'libexecdir', pkglibexecdir,
         '--path',
         '@0@:@1@'.format(meson.current_build_dir(), meson.current_source_dir())]
 

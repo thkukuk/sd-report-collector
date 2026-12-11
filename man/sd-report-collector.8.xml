@@ -18,7 +18,7 @@
       <command>sd-report-collector.service</command>
     </cmdsynopsis>
     <cmdsynopsis>
-      <command>/usr/libexec/sd-report-collector/sd-report-collector</command>
+      <command>%libexecdir%/sd-report-collector</command>
       <arg choice="opt">--dump-config</arg>
       <arg choice="opt">--version</arg>
     </cmdsynopsis>
@@ -203,7 +203,7 @@
     </variablelist>
     <para>
       All three are installed to
-      <filename>/usr/libexec/sd-report-collector/</filename> and are enabled or
+      <filename>%libexecdir%/</filename> and are enabled or
       disabled independently by adding or removing their
       <literal>[Plugins]</literal> entry; see the <literal>README.md</literal>
       shipped with the source for each plugin's full behaviour and output
@@ -230,7 +230,7 @@
     <title>Files</title>
     <variablelist>
       <varlistentry>
-        <term><filename>/usr/libexec/sd-report-collector/sd-report-collector</filename></term>
+        <term><filename>%libexecdir%/sd-report-collector</filename></term>
         <listitem>
           <para>The server binary.</para>
         </listitem>

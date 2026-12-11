@@ -343,8 +343,9 @@
     <title>Options in section [Plugins]</title>
     <para>
       Each key names a plugin to run (in key-sorted order) after a report
-      has been saved; the value is the full path to the plugin's executable.
-      Each plugin is invoked as
+      has been saved; the value is the plugin's executable, either a full
+      path or a bare name. A bare name is looked up in
+      <filename>%libexecdir%/</filename>. Each plugin is invoked as
       <literal><replaceable>path</replaceable> <replaceable>sign-status</replaceable> <replaceable>full-path-to-saved-report</replaceable></literal>,
       where <replaceable>sign-status</replaceable> is one of
       <literal>unsigned</literal>, <literal>trusted</literal>,
@@ -357,9 +358,9 @@
     </para>
     <programlisting>
 [Plugins]
-dashboard=/usr/libexec/sd-report-collector/sd-report-dashboard
-#influxdb=/usr/libexec/sd-report-collector/sd-report-influxdb
-#mqtt=/usr/libexec/sd-report-collector/sd-report-mqtt
+dashboard=%libexecdir%/sd-report-dashboard
+#influxdb=%libexecdir%/sd-report-influxdb
+#mqtt=%libexecdir%/sd-report-mqtt
     </programlisting>
   </refsect1>
 
@@ -639,7 +640,7 @@ StaleMinutes=30
       <title>/etc/sd-report-collector/sd-report-collector.conf.d/90-influxdb.conf</title>
       <programlisting>
 [Plugins]
-influxdb=/usr/libexec/sd-report-collector/sd-report-influxdb
+influxdb=%libexecdir%/sd-report-influxdb
 
 [InfluxDB]
 Server=influxdb.example.com
