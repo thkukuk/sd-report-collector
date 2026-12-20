@@ -217,7 +217,7 @@ func publish(cfg *config.MQTTConfig, topic string, body []byte) error {
 	if cfg.TLS {
 		protocol = "ssl"
 	}
-	broker := fmt.Sprintf("%s://%s:%s", protocol, cfg.Broker, cfg.Port)
+	broker := fmt.Sprintf("%s://%s:%s", protocol, cfg.Broker, cfg.BrokerPort())
 
 	opts := mqttlib.NewClientOptions().
 		AddBroker(broker).

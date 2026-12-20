@@ -457,7 +457,8 @@ dashboard=%libexecdir%/sd-report-dashboard
         <term><varname>Port</varname></term>
         <listitem>
           <para>
-            MQTT broker port. The built-in default is <option>1883</option>.
+            MQTT broker port. The built-in default is <option>1883</option>,
+            or <option>8883</option> if <varname>TLS</varname> is enabled.
           </para>
         </listitem>
       </varlistentry>

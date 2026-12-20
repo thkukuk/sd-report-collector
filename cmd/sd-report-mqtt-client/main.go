@@ -54,15 +54,24 @@ func main() {
 	}
 
 	broker := flag.String("broker", cfg.Broker, "MQTT broker hostname or IP")
-	port := flag.String("port", cfg.Port, "MQTT broker port")
+	port := flag.String("port", cfg.Port, "MQTT broker port (default 1883, or 8883 with TLS)")
 	tlsEnabled := flag.Bool("tls", cfg.TLS, "connect via TLS")
 	topic := flag.String("topic", cfg.TopicPrefix+"/#", "topic filter to subscribe to")
 	username := flag.String("username", cfg.Username, "MQTT username")
-	password := flag.String("password", cfg.Password, "MQTT password (or set MQTT_PASSWORD)")
+	// The flag's default is deliberately empty rather than cfg.Password:
+	// the flag package prints non-empty defaults in -help output, which
+	// would reveal the configured password to anyone watching the screen.
+	password := flag.String("password", "", "MQTT password (default from config file; MQTT_PASSWORD overrides)")
 	flag.Parse()
 
 	if envPassword := os.Getenv("MQTT_PASSWORD"); envPassword != "" {
 		*password = envPassword
+	} else if *password == "" {
+		*password = cfg.Password
+	}
+
+	if *port == "" {
+		*port = config.DefaultMQTTPortFor(*tlsEnabled)
 	}
 
 	protocol := "tcp"
@@ -108,10 +117,73 @@ func handleMessage(_ mqttlib.Client, msg mqttlib.Message) {
 	printReport(p)
 }
 
+// ANSI SGR sequences used to highlight the system state.
+const (
+	ansiReset  = "\033[0m"
+	ansiRed    = "\033[1;31m"
+	ansiGreen  = "\033[32m"
+	ansiYellow = "\033[33m"
+)
+
+// useColor reports whether output should be colorized: only when stdout is
+// a terminal (not when piped or redirected to a file) and the user has not
+// opted out via the NO_COLOR convention (https://no-color.org/).
+var useColor = func() bool {
+	if os.Getenv("NO_COLOR") != "" {
+		return false
+	}
+	fi, err := os.Stdout.Stat()
+	return err == nil && fi.Mode()&os.ModeCharDevice != 0
+}()
+
+// colorize pads value to width and, if enabled and color is non-empty,
+// wraps it in color. Padding happens before coloring, as the escape
+// sequences would otherwise count towards the field width and break the
+// column alignment.
+func colorize(value string, width int, color string) string {
+	padded := fmt.Sprintf("%-*s", width, value)
+	if !useColor || color == "" {
+		return padded
+	}
+	return color + value + ansiReset + padded[len(value):]
+}
+
+// formatState colors the system state with the same severity as the HTML
+// dashboard: "running" is good (green), "degraded" is critical (red),
+// anything else is a warning (yellow).
+func formatState(state string) string {
+	color := ansiYellow
+	switch state {
+	case "running":
+		color = ansiGreen
+	case "degraded":
+		color = ansiRed
+	}
+	return colorize(state, 10, color)
+}
+
+// formatSignStatus colors the sign-status like the HTML dashboard's badge
+// (see internal/verify.Origin): "trusted" is good (green), "known" is a
+// warning (yellow), "first-seen" is red (the dashboard's "serious" orange
+// has no standard terminal equivalent), and "unsigned" or anything
+// unexpected is left uncolored.
+func formatSignStatus(status string) string {
+	color := ""
+	switch status {
+	case "trusted":
+		color = ansiGreen
+	case "known":
+		color = ansiYellow
+	case "first-seen":
+		color = ansiRed
+	}
+	return colorize(status, 10, color)
+}
+
 func printReport(p payload) {
 	fmt.Printf(
-		"%-20s state=%-10s sign=%-10s metrics=%-5d distro=%s %s uptime=%s load=%.2f/%.2f/%.2f report=%s\n",
-		p.Hostname, p.SystemState, p.SignStatus, p.Metrics,
+		"%-20s state=%s sign=%s metrics=%-5d distro=%s %s uptime=%s load=%.2f/%.2f/%.2f report=%s\n",
+		p.Hostname, formatState(p.SystemState), formatSignStatus(p.SignStatus), p.Metrics,
 		p.Distribution, p.DistroVersion, formatUptime(p.UptimeSeconds),
 		p.LoadAverage1, p.LoadAverage5, p.LoadAverage15, p.ReportTime,
 	)

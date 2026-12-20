@@ -79,7 +79,7 @@ func writeDump(w io.Writer, cfg *Config, dashboard *DashboardConfig, mqtt *MQTTC
 
 	fmt.Fprintln(w, "[MQTT]")
 	fmt.Fprintf(w, "Broker=%s\n", mqtt.Broker)
-	fmt.Fprintf(w, "Port=%s\n", mqtt.Port)
+	fmt.Fprintf(w, "Port=%s\n", mqtt.BrokerPort())
 	fmt.Fprintf(w, "TLS=%t\n", mqtt.TLS)
 	fmt.Fprintf(w, "ClientID=%s\n", mqtt.ClientID)
 	fmt.Fprintf(w, "TopicPrefix=%s\n", mqtt.TopicPrefix)

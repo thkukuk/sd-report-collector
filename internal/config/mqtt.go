@@ -6,7 +6,9 @@ import "errors"
 type MQTTConfig struct {
 	// Broker is the MQTT broker's hostname or IP.
 	Broker string
-	// Port is the MQTT broker's port.
+	// Port is the MQTT broker's port. If empty, BrokerPort falls back to
+	// the IANA-registered default for the selected transport: 1883 for
+	// plain TCP, 8883 for TLS.
 	Port string
 	// TLS connects via TLS ("ssl://") instead of plain TCP ("tcp://").
 	TLS bool
@@ -32,10 +34,32 @@ type MQTTConfig struct {
 	LogLevel string
 }
 
+// Default MQTT broker ports, as registered with IANA.
+const (
+	DefaultMQTTPort    = "1883"
+	DefaultMQTTTLSPort = "8883"
+)
+
+// DefaultMQTTPortFor returns the default broker port for plain TCP or TLS.
+func DefaultMQTTPortFor(tls bool) string {
+	if tls {
+		return DefaultMQTTTLSPort
+	}
+	return DefaultMQTTPort
+}
+
+// BrokerPort returns the configured Port, or, if none is configured, the
+// default port matching the TLS setting.
+func (c *MQTTConfig) BrokerPort() string {
+	if c.Port != "" {
+		return c.Port
+	}
+	return DefaultMQTTPortFor(c.TLS)
+}
+
 func mqttDefaults() MQTTConfig {
 	return MQTTConfig{
 		Broker:      "localhost",
-		Port:        "1883",
 		ClientID:    "sd-report-collector",
 		TopicPrefix: "sd-report-collector",
 		QoS:         0,
